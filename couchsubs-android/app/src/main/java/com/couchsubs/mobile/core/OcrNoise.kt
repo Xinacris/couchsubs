@@ -76,6 +76,8 @@ object OcrNoise {
     private const val MARK_PUNCTUATION = ".,;:'’`"
     /** Madde ve daire imleri. */
     private const val BULLETS = "•·●○◦▪■□►▶◆◇"
+    /** İşaretin okunuşuna yapışan tire, alt çizgi ve çift tırnak (".1-", "1_•", "lil.--", "Ill..\""; #1443 beta.113). */
+    private const val MARK_JUNK = "-_\"“”–—"
 
     /**
      * Satır başındaki konuşma işaretinin yazıya dönmüş hali atılır: GTA 6 konuşan kişinin altyazısının soluna çubuk ya da
@@ -112,11 +114,15 @@ object OcrNoise {
     private fun leadingMark(token: String): Boolean? {
         if (token.all { it in BULLETS }) return false
         if (token == "0" || token == "O") return true
-        val strokes = token.filter { it !in MARK_PUNCTUATION }
+        val strokes = token.filter { it !in MARK_PUNCTUATION && it !in BULLETS && it !in MARK_JUNK }
         if (strokes.isEmpty() || strokes.length > 3 || !strokes.all { it in STROKES }) return null
-        // Tek başına "I" zamirdir; önünde noktalama varsa (";I..") işarettir.
-        if (strokes == "I" && token[0] == 'I') return null
-        return strokes.all { it == '1' }
+        // Tek başına "I" zamirdir; önünde noktalama varsa (";I..") işarettir. Tırnakla başlayan "I" (alıntı) ve tireyle
+        // kekeleyen "I-I" zamirdir.
+        if (strokes == "I" && (token[0] == 'I' || token[0] == '"' || token[0] == '“')) return null
+        if (token[0] == 'I' && token.any { it == '-' || it == '–' || it == '—' }) return null
+        // Tire, alt çizgi, tırnak ya da madde imi yapışmış "1" sayı değil işarettir (".1-", "1_•"): cümle sonu aranmaz.
+        val junk = token.any { it in BULLETS || it in MARK_JUNK }
+        return !junk && strokes.all { it == '1' }
     }
 
     /** Bir okumanın ne kadar sözcük gibi göründüğü; aynı karenin iki okumasından iyisini seçmek için. */

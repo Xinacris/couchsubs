@@ -339,6 +339,22 @@ CAPABILITIES = {
         ("windows", _WIN_TESTS + "SpeakerMarkTests.cs", r"speaker-mark\.json"),
         ("android", _DROID_TESTS + "SpeakerMarkTest.kt", r"speaker-mark\.json"),
     ],
+    # beta.113 (#1443, Windows, GTA 6): konuşma işareti (".1-", "1_•") ve renkli ad ("Kat fill:", "Strat-Iger:", "Karin):")
+    # her karede başka okunuyor, aynı replik ikinci, üçüncü kez çevrilip TV'de yeniden çiziliyor, ")" TV'ye çıkıyordu.
+    "Başına çöp ya da bozuk ad okunmuş aynı replik yeniden çevrilmez; \"):\" ad ayracıdır (#1443; speaker-mark.json prefixedReread, speaker)": [
+        ("mac", _CORE + "Pipeline/SubtitlePipeline.swift", r"static func isPrefixedReread\("),
+        ("windows", _WIN + "SubtitlePipeline.cs", r"internal static bool IsPrefixedReread\("),
+        ("android", _DROID + "SubtitlePipeline.kt", r"internal fun isPrefixedReread\("),
+        ("mac", _CORE + "Pipeline/SubtitlePipeline.swift", r"Self\.isPrefixedReread\(source, of: sent\.source\)"),
+        ("windows", _WIN + "SubtitlePipeline.cs", r"IsPrefixedReread\(source, sent\.Source\)"),
+        ("android", _DROID + "SubtitlePipeline.kt", r"isPrefixedReread\(source, sent\.source\)"),
+        ("mac", _CORE + "SpeakerPrefix.swift", r"\?\\\)\?\[:："),
+        ("windows", _WIN + "SpeakerPrefix.cs", r"\?\\\)\?\[:："),
+        ("android", _DROID + "SpeakerPrefix.kt", r"\?\\\\\)\?\[:："),
+        ("mac", _CORE_TESTS + "SpeakerMarkTests.swift", r"func testPrefixedReadingIsTranslatedOnce"),
+        ("windows", _WIN_TESTS + "SpeakerMarkTests.cs", r"Task PrefixedReadingIsTranslatedOnce"),
+        ("android", _DROID_TESTS + "SpeakerMarkTest.kt", r"fun prefixedReadingIsTranslatedOnce"),
+    ],
     # beta.89 (Mac, PS5 Türkçe ana ekranı): harfleri düz okunan Türkçe menü satırı paketle eşleşip çevriliyor, bozuk
     # parçası ("One [Ikan Ipufl") TV'de altyazı oluyor, döngü değişmeyen ekranda her 2,5 sn'de bir yineleniyordu.
     "Türkçe menü satırı, parçası ve çöp okuma altyazı sayılmaz; karara bağlanan satır ekranda durdukça sessiz (SettledText)": [

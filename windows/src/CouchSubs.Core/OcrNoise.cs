@@ -86,6 +86,10 @@ public static partial class OcrNoise
     private const string MarkPunctuation = ".,;:'’`";
     /// <summary>Madde ve daire imleri.</summary>
     private const string Bullets = "•·●○◦▪■□►▶◆◇";
+    /// <summary>
+    /// İşaretin okunuşuna yapışan tire, alt çizgi ve çift tırnak (".1-", "1_•", "lil.--", "Ill..\""; #1443 beta.113).
+    /// </summary>
+    private const string MarkJunk = "-_\"“”–—";
 
     /// <summary>
     /// Satır başındaki konuşma işaretinin yazıya dönmüş hali atılır: GTA 6 konuşan kişinin altyazısının soluna çubuk ya da
@@ -124,11 +128,15 @@ public static partial class OcrNoise
     {
         if (token.All(c => Bullets.Contains(c))) return false;
         if (token is "0" or "O") return true;
-        var strokes = new string(token.Where(c => !MarkPunctuation.Contains(c)).ToArray());
+        var strokes = new string(token.Where(c => !MarkPunctuation.Contains(c) && !Bullets.Contains(c) && !MarkJunk.Contains(c)).ToArray());
         if (strokes.Length is 0 or > 3 || !strokes.All(c => Strokes.Contains(c))) return null;
-        // Tek başına "I" zamirdir; önünde noktalama varsa (";I..") işarettir.
-        if (strokes == "I" && token[0] == 'I') return null;
-        return strokes.All(c => c is '1');
+        // Tek başına "I" zamirdir; önünde noktalama varsa (";I..") işarettir. Tırnakla başlayan "I" (alıntı) ve tireyle
+        // kekeleyen "I-I" zamirdir.
+        if (strokes == "I" && (token[0] is 'I' or '"' or '“')) return null;
+        if (token[0] == 'I' && token.Any(c => c is '-' or '–' or '—')) return null;
+        // Tire, alt çizgi, tırnak ya da madde imi yapışmış "1" sayı değil işarettir (".1-", "1_•"): cümle sonu aranmaz.
+        var junk = token.Any(c => Bullets.Contains(c) || MarkJunk.Contains(c));
+        return !junk && strokes.All(c => c is '1');
     }
 
     [GeneratedRegex(@"^\d+(?:m|km|ft|yd)?[.?!:;]?$")]

@@ -813,6 +813,13 @@ public final class SubtitlePipeline {
         if nameRead(source) { return }
         // Bozuk okuma beklemeye de alınmaz: önceki altyazı kalır, satır yeniden okunur.
         if rejectsImplausible(source) { return }
+        // Başına çöp ya da bozuk ad okunmuş aynı replik (bekletme kapalıyken de) yeni satır değildir (#1443).
+        if let sent = lastSent, sent.at > lastClearAt, now() - sent.at < Self.rereadWithinMs,
+           Self.isPrefixedReread(source, of: sent.source) {
+            lastSent = (sent.source, sent.score, now())
+            log("yeniden-okuma: \(SubtitleLog.excerpt(source)) az önce çevrilen satırın başına işaret ya da bozuk ad okunmuş hali, yeniden çevrilmedi")
+            return
+        }
         if packOnly || !holdReadings { lineLeft(); return enqueue(source, box: box) }
         let packed = findPack(source) != nil
         let time = now()
@@ -898,6 +905,39 @@ public final class SubtitlePipeline {
         return a == b || (TextMatch.isSimilar(a, b, threshold: 0.9) && !TextMatch.addsMeaning(body, to: unnamed)
             && !TextMatch.addsMeaning(unnamed, to: body))
     }
+
+    /// `source`, az önce çevrilen `previous` cümlesinin başına bir iki parça çöp ya da bozuk okunmuş konuşan adı eklenmiş
+    /// hali mi (".1- Text from Raul…", "Kat fill: And we got…", "Jason- That sounds nice.", "Strat-Iger: Ha! Never!" /
+    /// "Stranger: Ha! Never!!"). GitHub #1443 (beta.113, GTA 6): konuşma işareti ve renkli ad her karede başka okunuyor,
+    /// aynı replik yeni satır sayılıp ikinci, üçüncü kez çevriliyor ve TV'de yeniden çiziliyordu. Ek parça en çok iki sözcük
+    /// ve iki nokta, tire, tırnak, madde imi ya da alt çizgiyle biter (ya da hiç harf taşımaz); cümle en az iki sözcük.
+    /// "Okay. Let's go." gibi başına gerçek cümle eklenen satır yenidir. İkisi de geçerli konuşan adı taşıyorsa adlar
+    /// birbirine benzemeli (aynı cümleyi söyleyen iki kişi ayrı satırdır). Windows (IsPrefixedReread) ve Android aynı.
+    static func isPrefixedReread(_ source: String, of previous: String) -> Bool {
+        let before = SpeakerPrefix.split(previous)
+        let body = before?.body ?? previous
+        guard TextMatch.normalize(body).split(separator: " ").count >= 2 else { return false }
+        let tokens = source.split(whereSeparator: \.isWhitespace).map(String.init)
+        var count = 1
+        while count <= 2 && count < tokens.count {
+            defer { count += 1 }
+            let extra = tokens[..<count].joined(separator: " ")
+            guard extra.count <= prefixedRereadChars,
+                  sameSentence(tokens[count...].joined(separator: " "), body) else { continue }
+            if extra.contains(where: \.isLetter), let end = extra.last, !prefixedRereadEnds.contains(end) { continue }
+            if let before, let after = SpeakerPrefix.split(source),
+               !TextMatch.isSimilar(TextMatch.normalize(after.name), TextMatch.normalize(before.name), threshold: 0.6) {
+                return false
+            }
+            return true
+        }
+        return false
+    }
+
+    /// Başa eklenen parçanın en çok uzunluğu (`isPrefixedReread`).
+    private static let prefixedRereadChars = 14
+    /// Başa eklenen parçanın bitebileceği imler: ad ayracı ya da işaret çöpü (`isPrefixedReread`).
+    private static let prefixedRereadEnds: Set<Character> = [":", "：", "-", "–", "—", "\"", "“", "”", "•", "_", "|", "/", ")"]
 
     // Paket eşleşmesi tek başına eksik parçayı yeni replik yapmaz. Tam kısa cümleler korunur.
     private func isPackedFragment(_ source: String, of previous: String) -> Bool {

@@ -805,6 +805,13 @@ class SubtitlePipeline(
         nameRead(source)?.let { return it }
         // Bozuk okuma beklemeye de alınmaz: önceki altyazı kalır, satır yeniden okunur.
         if (rejectsImplausible(source)) return null
+        // Başına çöp ya da bozuk ad okunmuş aynı replik (bekletme kapalıyken de) yeni satır değildir (#1443).
+        lastSent?.let { sent ->
+            if (sent.at > lastClearAt && now() - sent.at < REREAD_WITHIN_MS && isPrefixedReread(source, sent.source)) {
+                lastSent = sent.copy(at = now())
+                return null
+            }
+        }
         if (packOnly() || !holdReadings) { lineLeft(); return enqueue(source, box) }
         val packed = findPack(source) != null
         // Az önce çevrilen satırın daha iyi olmayan yeniden okuması yeni satır değildir (TV'de üst üste binmesin).
@@ -1250,6 +1257,40 @@ class SubtitlePipeline(
         executor.shutdownNow()
     }
 }
+
+/**
+ * [source], az önce çevrilen [previous] cümlesinin başına bir iki parça çöp ya da bozuk okunmuş konuşan adı eklenmiş hali
+ * mi (".1- Text from Raul…", "Kat fill: And we got…", "Jason- That sounds nice.", "Strat-Iger: Ha! Never!" / "Stranger:
+ * Ha! Never!!"). GitHub #1443 (beta.113, GTA 6): konuşma işareti ve renkli ad her karede başka okunuyor, aynı replik yeni
+ * satır sayılıp ikinci, üçüncü kez çevriliyor ve TV'de yeniden çiziliyordu. Ek parça en çok iki sözcük ve iki nokta, tire,
+ * tırnak, madde imi ya da alt çizgiyle biter (ya da hiç harf taşımaz); cümle en az iki sözcük. "Okay. Let's go." gibi
+ * başına gerçek cümle eklenen satır yenidir. İkisi de geçerli konuşan adı taşıyorsa adlar birbirine benzemeli (aynı
+ * cümleyi söyleyen iki kişi ayrı satırdır). Windows (IsPrefixedReread) ve Mac/iPhone (isPrefixedReread) aynı.
+ */
+internal fun isPrefixedReread(source: String, previous: String): Boolean {
+    val before = SpeakerPrefix.split(previous)
+    val body = before?.body ?: previous
+    if (TextMatch.normalize(body).split(' ').count { it.isNotEmpty() } < 2) return false
+    val tokens = source.split(Regex("\\s+")).filter { it.isNotEmpty() }
+    var count = 1
+    while (count <= 2 && count < tokens.size) {
+        val extra = tokens.take(count).joinToString(" ")
+        val matches = extra.length <= PREFIXED_REREAD_CHARS && sameSentence(tokens.drop(count).joinToString(" "), body)
+        if (matches && (extra.none { it.isLetter() } || extra.last() in PREFIXED_REREAD_ENDS)) {
+            val after = SpeakerPrefix.split(source)
+            if (before != null && after != null
+                && !TextMatch.isSimilar(TextMatch.normalize(after.name), TextMatch.normalize(before.name), 0.6)) return false
+            return true
+        }
+        count++
+    }
+    return false
+}
+
+/** Başa eklenen parçanın en çok uzunluğu ([isPrefixedReread]). */
+private const val PREFIXED_REREAD_CHARS = 14
+/** Başa eklenen parçanın bitebileceği imler: ad ayracı ya da işaret çöpü ([isPrefixedReread]). */
+private const val PREFIXED_REREAD_ENDS = ":：-–—\"“”•_|/)"
 
 /** Adın ayrıldığı cümle, adsız okunan cümleyle aynı mı (yazı tanıma farkı kadar; olumsuzluk ya da sayı eklenmemiş). */
 internal fun sameSentence(body: String, unnamed: String): Boolean {

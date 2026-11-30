@@ -3,6 +3,9 @@
 @testable import CouchSubsCore
 import Foundation
 import XCTest
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Satır başındaki konuşma işaretinin okunuşu ("II Let's go.") atılır, aynı repliğin iki okunuşu (işaretli/işaretsiz,
 /// adlı/adsız) birbirinin yerine geçip TV'de sürekli yeniden çizilmez (GitHub #1443, GTA 6). Kurallar ortak deneme
@@ -16,6 +19,10 @@ final class SpeakerMarkTests: XCTestCase {
         let joined: [Pair]
         let pool: [Pool]
         let stabilizer: [Stabilizer]
+        struct Speaker: Decodable { let `in`: String; let name: String?; let body: String? }
+        struct Prefixed: Decodable { let source: String; let previous: String; let reread: Bool }
+        let speaker: [Speaker]
+        let prefixedReread: [Prefixed]
     }
 
     private func vectors() throws -> Vectors {
@@ -41,6 +48,60 @@ final class SpeakerMarkTests: XCTestCase {
         for vector in try vectors().pool { XCTAssertEqual(LinePool.accepts(vector.text), vector.accepts, vector.text) }
     }
 
+    func testSpeakerColonReadAsParenthesis() throws {
+        for vector in try vectors().speaker {
+            let split = SpeakerPrefix.split(vector.in)
+            XCTAssertEqual(split?.name, vector.name, vector.in)
+            XCTAssertEqual(split?.body, vector.body, vector.in)
+        }
+    }
+
+    @MainActor
+    func testPrefixedRereadIsNotNewLine() throws {
+        for vector in try vectors().prefixedReread {
+            XCTAssertEqual(SubtitlePipeline.isPrefixedReread(vector.source, of: vector.previous), vector.reread, vector.source)
+        }
+    }
+
+    #if canImport(CoreGraphics)
+    /// Günlükteki dizi (#1443 beta.113): çevrilen satırın ardından başına çöp ya da bozuk ad okunmuş hali gelir; replik
+    /// ikinci kez çevrilmez. Bölge temizlendikten sonra aynı replik yine çevrilir.
+    @MainActor
+    func testPrefixedReadingIsTranslatedOnce() async {
+        let cases = [("That sounds nice.", "Jason- That sounds nice."), ("Mind your step.", "lil.-- Mind your step."),
+                     ("Mind your step.", "D/ Eiit: Mind your step."), ("Stranger: Ha! Never!!", "Strat-Iger: Ha! Never!"),
+                     ("Okay, that's cool. Whenever you want to go..", "1_• Okay, that's cool. Whenever you want to go.."),
+                     ("Good, head upstairs.", "Rati\" Good, head upstairs.")]
+        for (line, prefixed) in cases {
+            for hold in [false, true] {
+                let translator = MarkTranslator()
+                let requested = await translate(Array(repeating: line, count: 6) + Array(repeating: prefixed, count: 10),
+                                                hold: hold, translator: translator)
+                XCTAssertEqual(requested.count, 1, prefixed)
+            }
+        }
+        let translator = MarkTranslator()
+        let requested = await translate(Array(repeating: "That sounds nice.", count: 6) + Array(repeating: "", count: 12)
+            + Array(repeating: "Jason- That sounds nice.", count: 6), hold: true, translator: translator)
+        XCTAssertEqual(requested.count, 2)
+    }
+
+    @MainActor
+    private func translate(_ frames: [String], hold: Bool, translator: MarkTranslator) async -> [String] {
+        var time = 0
+        let image = CGContext(data: nil, width: 64, height: 64, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.makeImage()!
+        let pipeline = SubtitlePipeline(reader: MarkReader(frames), translator: translator, server: MarkSender(), clock: { time })
+        pipeline.holdReadings = hold
+        for _ in frames {
+            await pipeline.process(image, region: CropRegion())
+            await pipeline.waitForTranslations()
+            time += 150
+        }
+        return translator.requested
+    }
+    #endif
+
     func testVariantsDoNotReplaceEachOther() throws {
         for vector in try vectors().stabilizer {
             var time = 0
@@ -59,3 +120,22 @@ final class SpeakerMarkTests: XCTestCase {
         }
     }
 }
+
+#if canImport(CoreGraphics)
+private final class MarkReader: TextReader, @unchecked Sendable {
+    var texts: [String]
+    init(_ texts: [String]) { self.texts = texts }
+    func read(_ image: CGImage) throws -> String { texts.isEmpty ? "" : texts.removeFirst() }
+}
+private final class MarkSender: SubtitleSending {
+    func sendSubtitle(_ text: String, durationMs: Int, box: TextBox?, replaces: Bool) {}
+    func clear() {}
+}
+private final class MarkTranslator: TextTranslator {
+    var requested: [String] = []
+    func translate(_ text: String) async throws -> String {
+        requested.append(text)
+        return "TR: " + text
+    }
+}
+#endif

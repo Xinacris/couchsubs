@@ -1,5 +1,5 @@
 {
-  "about": "Konuşmanın başında kesmeyle okunan \"'II\" (\"I'll\"ın baştaki I'sı kaçmış; #1443 beta.113: \"Stranger: 'II bet you did.\") I'll yazılır. Satır başındaki konuşma işaretinin okunuşu ve aynı repliğin iki okunuşunun birbirinin yerine geçmesi (GitHub #1443, GTA 6, Windows beta.112 günlüğünden sentetik örnekler). Mac/iPhone SpeakerMarkTests.swift, Windows SpeakerMarkTests.cs ve Android SpeakerMarkTest.kt bu dosyayı okur. clean: OcrNoise.clean (tek parça okunan satır); joined: OcrNoise.withoutLeadingMark (ayrı okunan işaret parçasının satır birleşince yapıştığı hali); pool: LinePool.accepts; stabilizer: okumalar 100 ms arayla verilir, boş olmayan tepkiler (tür: metin) sırayla.",
+  "about": "Konuşmanın başında kesmeyle okunan \"'II\" (\"I'll\"ın baştaki I'sı kaçmış; #1443 beta.113: \"Stranger: 'II bet you did.\") I'll yazılır. Satır başındaki konuşma işaretinin okunuşu ve aynı repliğin iki okunuşunun birbirinin yerine geçmesi (GitHub #1443, GTA 6, Windows beta.112 günlüğünden sentetik örnekler). Mac/iPhone SpeakerMarkTests.swift, Windows SpeakerMarkTests.cs ve Android SpeakerMarkTest.kt bu dosyayı okur. clean: OcrNoise.clean (tek parça okunan satır); joined: OcrNoise.withoutLeadingMark (ayrı okunan işaret parçasının satır birleşince yapıştığı hali); pool: LinePool.accepts; stabilizer: okumalar 100 ms arayla verilir, boş olmayan tepkiler (tür: metin) sırayla. #1443 beta.113 (GTA 6, Windows): işarete yapışan tire, alt çizgi, tırnak ve madde imi (\".1-\", \"1_•\", \"lil.--\", \"Ill..\\\"\", \"•I\") de işarettir. speaker: SpeakerPrefix.parse (renkli adın iki noktası \"):\" okunuyor; \"Karin):\" adı \"Karin\"). prefixedReread: SubtitlePipeline.isPrefixedReread (az önce çevrilen cümlenin başına çöp ya da bozuk okunmuş konuşan adı eklenmiş hali yeni satır değildir, yeniden çevrilmez).",
   "clean": [
     { "in": "II Let's go.", "out": "Let's go." },
     { "in": "II Next thing, all our money's gonna be blown on meditation", "out": "Next thing, all our money's gonna be blown on meditation" },
@@ -29,7 +29,14 @@
     { "in": "Stranger: I'll bet you did.", "out": "Stranger: I'll bet you did." },
     { "in": "Il est parti.", "out": "Il est parti." },
     { "in": "That's what 'II do.", "out": "That's what 'II do." },
-    { "in": "Kenton? You here?", "out": "Kenton? You here?" }
+    { "in": "Kenton? You here?", "out": "Kenton? You here?" },
+    { "in": ".1- Text from Raul. It's the Washington Beach Fleeca,", "out": "Text from Raul. It's the Washington Beach Fleeca," },
+    { "in": "1_• Okay, that's cool. Whenever you want to go..", "out": "Okay, that's cool. Whenever you want to go.." },
+    { "in": "lil.-- Mind your step.", "out": "Mind your step." },
+    { "in": "Ill..\" What the hell got into that damned thing?", "out": "What the hell got into that damned thing?" },
+    { "in": "•I Uh, yeah, for sure, man, will do.", "out": "Uh, yeah, for sure, man, will do." },
+    { "in": "I-I Can't do this.", "out": "I-I Can't do this." },
+    { "in": "\"I Love you.\"", "out": "\"I Love you.\"" }
   ],
   "joined": [
     { "in": "II Let's go.", "out": "Let's go." },
@@ -65,5 +72,28 @@
       "reads": ["Let's go to Raul's.", "Wonder what this spot's like?", "Let's go to Raul's."],
       "actions": ["translate: Let's go to Raul's.", "translate: Wonder what this spot's like?", "restore: Let's go to Raul's."]
     }
+  ],
+  "speaker": [
+    { "in": "Karin): Yeah, so, look, I got a tap on the alarms, okay?", "name": "Karin", "body": "Yeah, so, look, I got a tap on the alarms, okay?" },
+    { "in": "Karin): They're coming up on the spot.", "name": "Karin", "body": "They're coming up on the spot." },
+    { "in": "Karim: And grab some sticky bombs, too.", "name": "Karim", "body": "And grab some sticky bombs, too." },
+    { "in": "(Sighs): Okay.", "name": null, "body": null },
+    { "in": "Note): Save often.", "name": null, "body": null }
+  ],
+  "prefixedReread": [
+    { "source": ".1- Text from Raul. It's the Washington Beach Fieeca,\nSouthwest 4th and Vickery.", "previous": "Text from Raul. It's the Washington Beach Fleeca,\nSouthwest 4th and Vickery.", "reread": true },
+    { "source": "Kat fill: And we got clean cars parked near each of the banks in\ncase you need a switch-up.", "previous": "And we got clean cars parked near each of the banks in\ncase you need a switch-up.", "reread": true },
+    { "source": "Strat-Iger: Ha! Never!", "previous": "Stranger: Ha! Never!!", "reread": true },
+    { "source": "Jason- That sounds nice.", "previous": "That sounds nice.", "reread": true },
+    { "source": "D/ Eiit: Mind your step.", "previous": "Mind your step.", "reread": true },
+    { "source": "\"li: What is it?", "previous": "What is it?", "reread": true },
+    { "source": "Rati\" Good, head upstairs.", "previous": "Good, head upstairs.", "reread": true },
+    { "source": "Cameron: Am I following you, or?", "previous": "I: Am I following you, or?", "reread": false },
+    { "source": "Lucia: You good?", "previous": "Jason: You good?", "reread": false },
+    { "source": "vale. What the-?", "previous": "What the-?", "reread": false },
+    { "source": "Okay. Let's go.", "previous": "Let's go.", "reread": false },
+    { "source": "Staff Member: Hey!", "previous": "Hey!", "reread": false },
+    { "source": "Oh, you're not leaving?", "previous": "You're not leaving?", "reread": false },
+    { "source": "Look now! You're not fucking with me!", "previous": "You're not fucking with me!", "reread": false }
   ]
 }

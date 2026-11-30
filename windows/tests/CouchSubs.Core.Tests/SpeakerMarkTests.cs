@@ -51,6 +51,75 @@ public class SpeakerMarkTests
     }
 
     [Fact]
+    public void SpeakerColonReadAsParenthesis()
+    {
+        foreach (var vector in Vectors("speaker").EnumerateArray())
+        {
+            var text = vector.GetProperty("in").GetString()!;
+            var split = SpeakerPrefix.Parse(text);
+            Assert.True(vector.GetProperty("name").GetString() == split?.Name, text);
+            Assert.True(vector.GetProperty("body").GetString() == split?.Body, text);
+        }
+    }
+
+    [Fact]
+    public void PrefixedRereadIsNotNewLine()
+    {
+        foreach (var vector in Vectors("prefixedReread").EnumerateArray())
+        {
+            var source = vector.GetProperty("source").GetString()!;
+            Assert.True(vector.GetProperty("reread").GetBoolean()
+                == SubtitlePipeline.IsPrefixedReread(source, vector.GetProperty("previous").GetString()!), source);
+        }
+    }
+
+    /// <summary>
+    /// Günlükteki dizi (#1443 beta.113): çevrilen satırın ardından başına çöp ya da bozuk ad okunmuş hali gelir; replik
+    /// ikinci kez çevrilmez. Başka bir satır geldikten ya da bölge temizlendikten sonra aynı replik yine çevrilir.
+    /// </summary>
+    [Theory]
+    [InlineData("That sounds nice.", "Jason- That sounds nice.")]
+    [InlineData("Mind your step.", "lil.-- Mind your step.")]
+    [InlineData("Mind your step.", "D/ Eiit: Mind your step.")]
+    [InlineData("Okay, that's cool. Whenever you want to go..", "1_• Okay, that's cool. Whenever you want to go..")]
+    [InlineData("Stranger: Ha! Never!!", "Strat-Iger: Ha! Never!")]
+    [InlineData("Good, head upstairs.", "Rati\" Good, head upstairs.")]
+    public async Task PrefixedReadingIsTranslatedOnce(string line, string prefixed)
+    {
+        foreach (var hold in new[] { false, true })
+        {
+            long clock = 0;
+            var frames = Enumerable.Repeat(line, 6).Concat(Enumerable.Repeat(prefixed, 10)).ToArray();
+            var translator = new FakeTranslator();
+            var pipeline = new SubtitlePipeline(new FakeReader(frames), translator, new FakeSender(), clock: () => clock) { HoldWithoutPacks = hold };
+            foreach (var _ in frames)
+            {
+                await pipeline.ProcessAsync(Frame.Blank(64, 64), new CropRegion());
+                await pipeline.WaitForTranslationsAsync();
+                clock += 150;
+            }
+            Assert.Single(translator.Requested);
+        }
+    }
+
+    [Fact]
+    public async Task PrefixedReadingAfterClearIsTranslated()
+    {
+        long clock = 0;
+        var frames = Enumerable.Repeat("That sounds nice.", 6).Concat(Enumerable.Repeat("", 12))
+            .Concat(Enumerable.Repeat("Jason- That sounds nice.", 6)).ToArray();
+        var translator = new FakeTranslator();
+        var pipeline = new SubtitlePipeline(new FakeReader(frames), translator, new FakeSender(), clock: () => clock);
+        foreach (var _ in frames)
+        {
+            await pipeline.ProcessAsync(Frame.Blank(64, 64), new CropRegion());
+            await pipeline.WaitForTranslationsAsync();
+            clock += 150;
+        }
+        Assert.Equal(2, translator.Requested.Count);
+    }
+
+    [Fact]
     public void VariantsDoNotReplaceEachOther()
     {
         foreach (var vector in Vectors("stabilizer").EnumerateArray())

@@ -1000,6 +1000,13 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
         if (NameRead(source, out var named)) return named;
         // Bozuk okuma beklemeye de alınmaz: önceki altyazı kalır, satır yeniden okunur.
         if (RejectsImplausible(source)) return null;
+        // Başına çöp ya da bozuk ad okunmuş aynı replik (bekletme kapalıyken de) yeni satır değildir (#1443).
+        if (lastSent is { } sent && sent.At > lastClearAt && now() - sent.At < RereadWithinMs && IsPrefixedReread(source, sent.Source))
+        {
+            lastSent = sent with { At = now() };
+            Write($"yeniden-okuma: {SubtitleLog.Excerpt(source)} az önce çevrilen satırın başına işaret ya da bozuk ad okunmuş hali, yeniden çevrilmedi");
+            return null;
+        }
         // Yeniden okuma denetimi gecikme eklemez; bekleme süreleri 0 olsa da çalışır.
         var enabled = PackLookup is not null || HoldWithoutPacks;
         if (PackOnly || !enabled) { LineLeft(); return Enqueue(source, box); }
@@ -1101,6 +1108,39 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
         if (a.Length == 0 || b.Length == 0) return false;
         return a == b || (TextMatch.IsSimilar(a, b, 0.9) && !TextMatch.AddsMeaning(body, unnamed) && !TextMatch.AddsMeaning(unnamed, body));
     }
+
+    /// <summary>
+    /// <paramref name="source"/>, az önce çevrilen <paramref name="previous"/> cümlesinin başına bir iki parça çöp ya da
+    /// bozuk okunmuş konuşan adı eklenmiş hali mi (".1- Text from Raul…", "Kat fill: And we got…", "Jason- That sounds
+    /// nice.", "Strat-Iger: Ha! Never!" / "Stranger: Ha! Never!!"). GitHub #1443 (beta.113, GTA 6): GTA 6'nın konuşma
+    /// işareti ve renkli ad her karede başka okunuyor, aynı replik yeni satır sayılıp ikinci, üçüncü kez çevriliyor ve TV'de
+    /// yeniden çiziliyordu. Ek parça en çok iki sözcük ve iki nokta, tire, tırnak, madde imi ya da alt çizgiyle biter (ya
+    /// da hiç harf taşımaz); cümle en az iki sözcük. "Okay. Let's go." gibi başına gerçek cümle eklenen satır yenidir.
+    /// İkisi de geçerli konuşan adı taşıyorsa adlar birbirine benzemeli (aynı cümleyi söyleyen iki kişi ayrı satırdır).
+    /// Mac/iPhone (isPrefixedReread) ve Android (isPrefixedReread) aynı kuralı uygular.
+    /// </summary>
+    internal static bool IsPrefixedReread(string source, string previous)
+    {
+        var before = SpeakerPrefix.Parse(previous);
+        var body = before?.Body ?? previous;
+        if (TextMatch.Normalize(body).Split(' ', StringSplitOptions.RemoveEmptyEntries).Length < 2) return false;
+        var tokens = source.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        for (var count = 1; count <= 2 && count < tokens.Length; count++)
+        {
+            var extra = string.Join(' ', tokens[..count]);
+            if (extra.Length > PrefixedRereadChars || !SameSentence(string.Join(' ', tokens[count..]), body)) continue;
+            if (extra.Any(char.IsLetter) && !PrefixedRereadEnds.Contains(extra[^1])) continue;
+            if (before is not null && SpeakerPrefix.Parse(source) is { } after
+                && !TextMatch.IsSimilar(TextMatch.Normalize(after.Name), TextMatch.Normalize(before.Name), 0.6)) return false;
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>Başa eklenen parçanın en çok uzunluğu (<see cref="IsPrefixedReread"/>).</summary>
+    private const int PrefixedRereadChars = 14;
+    /// <summary>Başa eklenen parçanın bitebileceği imler: ad ayracı ya da işaret çöpü (<see cref="IsPrefixedReread"/>).</summary>
+    private const string PrefixedRereadEnds = ":：-–—\"“”•_|/)";
 
     private static bool IsPackedFragment(string source, string previous)
     {

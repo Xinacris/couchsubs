@@ -15,7 +15,9 @@ object SpeakerPrefix {
     const val MAX_NAME_LENGTH = 24
 
     /** En çok üç sözcük, her sözcük büyük harfle başlar (BÜYÜK HARF ya da Baş Harf Büyük), rakam yok; ardından ":" ya da "：". */
-    private val pattern = Regex("^(\\p{Lu}[\\p{L}'’.\\-]*(?: \\p{Lu}[\\p{L}'’.\\-]*){0,2}) ?[:：]\\s*")
+    // Renkli adın iki noktası yazı tanımada önüne ")" alabiliyor ("Karin): Yeah, so, look…", GitHub #1443 beta.113): ")"
+    // ad sayılmaz, TV'de cümlenin başında ")" görünmez (Windows ve Mac/iPhone aynı).
+    private val pattern = Regex("^(\\p{Lu}[\\p{L}'’.\\-]*(?: \\p{Lu}[\\p{L}'’.\\-]*){0,2}) ?\\)?[:：]\\s*")
 
     /** Baştaki konuşan adı ve cümle; ad yoksa (saat "10:30", adres "https://", oran "16:9", "Note:" gibi başlıklar) null. */
     fun split(text: String): Split? {
