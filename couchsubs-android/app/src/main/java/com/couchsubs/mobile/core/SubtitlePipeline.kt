@@ -1284,7 +1284,19 @@ internal fun isPrefixedReread(source: String, previous: String): Boolean {
         }
         count++
     }
-    return false
+    // Konuşan adıyla okunan tek satır, az önce adsız çevrilen iki satırlık altyazının bir satırı (Hogwarts Legacy, #1443
+    // beta.114: "Yes. A powerful magic … that seems / to have been lost to time." ardından "Professor Fig: Yes. A
+    // powerful-magic … that seems"): ad sonradan okunmuş, satırın biri kaçmış; yeni replik değildir.
+    return isNamedRow(source, before, body)
+}
+
+private fun isNamedRow(source: String, before: SpeakerPrefix.Split?, body: String): Boolean {
+    if ('\n' in source) return false
+    val after = SpeakerPrefix.split(source) ?: return false
+    if (TextMatch.normalize(after.body).split(' ').count { it.isNotEmpty() } < 3) return false
+    val rows = body.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+    if (rows.size < 2 || rows.none { sameSentence(after.body, it) }) return false
+    return before == null || TextMatch.isSimilar(TextMatch.normalize(after.name), TextMatch.normalize(before.name), 0.6)
 }
 
 /** Başa eklenen parçanın en çok uzunluğu ([isPrefixedReread]). */

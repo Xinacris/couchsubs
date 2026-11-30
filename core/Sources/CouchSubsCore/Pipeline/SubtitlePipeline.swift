@@ -931,7 +931,19 @@ public final class SubtitlePipeline {
             }
             return true
         }
-        return false
+        // Konuşan adıyla okunan tek satır, az önce adsız çevrilen iki satırlık altyazının bir satırı (Hogwarts Legacy,
+        // #1443 beta.114: "Yes. A powerful magic … that seems / to have been lost to time." ardından "Professor Fig: Yes. A
+        // powerful-magic … that seems"): ad sonradan okunmuş, satırın biri kaçmış; yeni replik değildir.
+        return isNamedRow(source, of: before, body: body)
+    }
+
+    private static func isNamedRow(_ source: String, of before: SpeakerPrefix.Split?, body: String) -> Bool {
+        guard !source.contains("\n"), let after = SpeakerPrefix.split(source),
+              TextMatch.normalize(after.body).split(separator: " ").count >= 3 else { return false }
+        let rows = body.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard rows.count >= 2, rows.contains(where: { sameSentence(after.body, $0) }) else { return false }
+        guard let before else { return true }
+        return TextMatch.isSimilar(TextMatch.normalize(after.name), TextMatch.normalize(before.name), threshold: 0.6)
     }
 
     /// Başa eklenen parçanın en çok uzunluğu (`isPrefixedReread`).

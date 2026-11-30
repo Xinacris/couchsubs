@@ -1134,7 +1134,19 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
                 && !TextMatch.IsSimilar(TextMatch.Normalize(after.Name), TextMatch.Normalize(before.Name), 0.6)) return false;
             return true;
         }
-        return false;
+        // Konuşan adıyla okunan tek satır, az önce adsız çevrilen iki satırlık altyazının bir satırı (Hogwarts Legacy,
+        // #1443 beta.114: "Yes. A powerful magic … that seems / to have been lost to time." ardından "Professor Fig: Yes. A
+        // powerful-magic … that seems"): ad sonradan okunmuş, satırın biri kaçmış; yeni replik değildir.
+        return IsNamedRowOf(source, before, body);
+    }
+
+    private static bool IsNamedRowOf(string source, SpeakerPrefix.Split? before, string body)
+    {
+        if (source.Contains('\n') || SpeakerPrefix.Parse(source) is not { } after) return false;
+        if (TextMatch.Normalize(after.Body).Split(' ', StringSplitOptions.RemoveEmptyEntries).Length < 3) return false;
+        var rows = body.Split('\n').Select(row => row.Trim()).Where(row => row.Length > 0).ToList();
+        if (rows.Count < 2 || !rows.Any(row => SameSentence(after.Body, row))) return false;
+        return before is null || TextMatch.IsSimilar(TextMatch.Normalize(after.Name), TextMatch.Normalize(before.Name), 0.6);
     }
 
     /// <summary>Başa eklenen parçanın en çok uzunluğu (<see cref="IsPrefixedReread"/>).</summary>

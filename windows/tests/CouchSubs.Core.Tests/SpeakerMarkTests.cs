@@ -119,6 +119,40 @@ public class SpeakerMarkTests
         Assert.Equal(2, translator.Requested.Count);
     }
 
+    /// <summary>
+    /// Hogwarts Legacy (#1443 beta.114): iki satırlık altyazı adsız çevrildikten sonra konuşan adıyla tek satırı okunur
+    /// ("Professor Fig: Yes. A powerful-magic … that seems"); replik ikinci kez çevrilmez.
+    /// </summary>
+    [Fact]
+    public async Task NamedRowOfTwoRowSubtitleIsTranslatedOnce()
+    {
+        var two = new Reading([new TextLine("Yes. A powerful magic wielded by a rare few — that seems", new TextBox(0.20, 0.80, 0.80, 0.84)),
+                               new TextLine("to have been lost to time.", new TextBox(0.38, 0.85, 0.62, 0.89))]);
+        var named = new Reading([new TextLine("Professor Fig: Yes. A powerful-magic wielded by a rare few — that seems",
+                                              new TextBox(0.17, 0.80, 0.83, 0.84))]);
+        foreach (var hold in new[] { false, true })
+        {
+            long clock = 0;
+            var frames = Enumerable.Repeat(two, 6).Concat(Enumerable.Repeat(named, 10)).ToArray();
+            var translator = new FakeTranslator();
+            var pipeline = new SubtitlePipeline(new ReadingsReader(frames), translator, new FakeSender(), clock: () => clock) { HoldWithoutPacks = hold };
+            foreach (var _ in frames)
+            {
+                await pipeline.ProcessAsync(Frame.Blank(64, 64), new CropRegion());
+                await pipeline.WaitForTranslationsAsync();
+                clock += 150;
+            }
+            Assert.Single(translator.Requested);
+        }
+    }
+
+    private sealed class ReadingsReader(Reading[] readings) : ITextReader
+    {
+        private int next;
+        public string Read(Frame image) => ReadLines(image, false).Text;
+        public Reading ReadLines(Frame image, bool deep) => next < readings.Length ? readings[next++] : new Reading([]);
+    }
+
     [Fact]
     public void VariantsDoNotReplaceEachOther()
     {
