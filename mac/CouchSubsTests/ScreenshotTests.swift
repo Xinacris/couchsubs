@@ -127,6 +127,11 @@ final class ScreenshotTests: XCTestCase {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let main = try await mainModel()
         let size = CGSize(width: DS.size("windowWidth"), height: DS.size("windowHeight"))
+        // COUCHSUBS_PERDE_SIZE="1920x1080" gibi: ekranlar o boyda çizilir (Ayarlar geniş düzeni önce/sonra karşılaştırması).
+        let custom = ProcessInfo.processInfo.environment["COUCHSUBS_PERDE_SIZE"].flatMap { value -> CGSize? in
+            let parts = value.split(separator: "x").compactMap { Double($0) }
+            return parts.count == 2 ? CGSize(width: parts[0], height: parts[1]) : nil
+        }
         var screens: [(String, () -> Void)] = [
             ("ana", { main.showSettings = false; main.showHistory = false }),
             ("gecmis", { main.showHistory = true }),
@@ -162,7 +167,8 @@ final class ScreenshotTests: XCTestCase {
             }
             for (name, prepare) in screens where wanted(name) {
                 prepare()
-                let window = show(AnyView(RootView().environmentObject(main)), size: size, offset: 0, dark: dark)
+                let window = show(AnyView(RootView().environmentObject(main)), size: custom ?? size, offset: 0, dark: dark,
+                                  unconstrained: custom != nil)
                 try await Task.sleep(for: .seconds(1.5))
                 try capture(window).write(to: folder.appendingPathComponent("mac-\(name)-\(theme).png"))
                 window.close()
