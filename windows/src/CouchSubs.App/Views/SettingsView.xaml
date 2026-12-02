@@ -632,7 +632,8 @@
                         </c:Card>
                         <!-- TV girişi: kurulumda seçilen HDMI; değişince TV uygulaması o girişi açar (style.hdmiInput). -->
                         <c:Card x:Name="HdmiCard" Title="{t:T 'TV input (HDMI)'}" Visibility="Collapsed">
-                            <Border Style="{StaticResource SegmentGroup}">
+                            <!-- Kart yanındaki uzun kartın boyuna uzar (SettingsGrid); seçici üstte kalır, uzayıp elipse dönmez. -->
+                            <Border Style="{StaticResource SegmentGroup}" VerticalAlignment="Top">
                                 <UniformGrid Rows="1">
                                     <RadioButton x:Name="Hdmi1" Content="HDMI 1" Tag="1" GroupName="hdmi" Style="{StaticResource SegmentButton}" Checked="OnHdmiInput" />
                                     <RadioButton x:Name="Hdmi2" Content="HDMI 2" Tag="2" GroupName="hdmi" Style="{StaticResource SegmentButton}" Checked="OnHdmiInput" />
