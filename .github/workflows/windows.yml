@@ -442,6 +442,25 @@ jobs:
           path: screens-dar/*.png
           retention-days: 14
 
+      # Ayarlar boy seti: bölümler tam ekranda, normal ve en küçük pencerede (geniş düzen #1656 önce/sonra).
+      - name: Ayarlar boy seti
+        shell: pwsh
+        run: |
+          $env:COUCHSUBS_RENDER_SET = 'ayarlar'
+          $env:COUCHSUBS_RENDER_LANG = 'tr-TR'
+          $p = Start-Process publish/CouchSubs/CouchSubs.exe -ArgumentList "--render-screens", "$PWD/screens-ayarlar" -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "Ayarlar boy seti zamanında bitmedi" }
+          if (Test-Path screens-ayarlar/errors.txt) { Get-Content screens-ayarlar/errors.txt; throw "Ayarlar boy setinden biri hata verdi" }
+          $count = (Get-ChildItem screens-ayarlar -Filter *.png).Count
+          if ($count -lt 60) { throw "beklenen 60 Ayarlar görüntüsü, bulunan: $count" }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: couchsubs-windows-screens-ayarlar
+          path: screens-ayarlar/*.png
+          retention-days: 14
+
       # Perde: boşta işlemci (hedef ≤ %2). Sanal makinede ekran kartı yok (WPF yazılımla çizer), değer gerçek bilgisayardakinden
       # yüksek çıkar; bilgi amaçlıdır, adımı düşürmez. Aynı komut bir Windows bilgisayarda gerçek değeri verir.
       - name: Boşta işlemci (bilgi)

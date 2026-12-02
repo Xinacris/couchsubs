@@ -44,6 +44,12 @@ public static class ScreenRenderer
             app.Shutdown();
             return;
         }
+        if (Environment.GetEnvironmentVariable("COUCHSUBS_RENDER_SET") == "ayarlar")
+        {
+            RunSettingsSizes(app, folder);
+            app.Shutdown();
+            return;
+        }
         foreach (var dark in new[] { false, true })
         {
             ThemeManager.Apply(app.Resources, dark);
@@ -142,6 +148,28 @@ public static class ScreenRenderer
                 Save(() => Detach(Shell(Demo(OnboardingStep.Done), ShellTab.Settings, SettingsDestination.Devices)), width, height,
                     Path.Combine(folder, $"dar-{name}-cihazlar-{suffix}.png"));
             }
+        }
+    }
+
+    /// <summary>
+    /// Ayarlar boy seti (windows.yml, COUCHSUBS_RENDER_SET=ayarlar): Ayarlar'ın bölümleri tam ekranda (1920 × 1080), normal
+    /// pencerede (1280 × 800) ve en küçük pencerede (1200 × 760); geniş düzenin (#1656) önce/sonra karşılaştırması için.
+    /// "tum-sayfa" boyları sayfanın tamamını kaydırmadan gösterir.
+    /// </summary>
+    private static void RunSettingsSizes(Application app, string folder)
+    {
+        var sizes = new (int Width, int Height, string Name)[]
+        {
+            (1920, 1080, "tam"), (1280, 800, "pencere"), (1200, 760, "kucuk"), (1920, 2700, "tam-tum-sayfa"), (1280, 3600, "pencere-tum-sayfa"),
+        };
+        foreach (var dark in new[] { true, false })
+        {
+            ThemeManager.Apply(app.Resources, dark);
+            var suffix = dark ? "koyu" : "acik";
+            foreach (var (width, height, name) in sizes)
+                foreach (var (page, pageName) in SettingsPages.Take(6))
+                    Save(() => Detach(Shell(Demo(OnboardingStep.Done), ShellTab.Settings, page)), width, height,
+                        Path.Combine(folder, $"{name}-ayarlar-{pageName}-{suffix}.png"));
         }
     }
 
