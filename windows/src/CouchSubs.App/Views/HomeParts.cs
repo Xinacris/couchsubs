@@ -156,6 +156,7 @@ public sealed class GamePreview : ContentControl
     private readonly Image image = new() { Stretch = Stretch.UniformToFill };
     private readonly Grid stage = new();
     private readonly Grid area = new() { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+    private readonly Border areaLabel = PerdePreview.AreaLabel();
     private readonly SubtitlePlate plate = new() { VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed };
     private readonly StackPanel pills = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
     private readonly Chip rateChip = new() { Tone = ChipTone.Glass, ShowDot = false, Height = 28 };
@@ -178,7 +179,7 @@ public sealed class GamePreview : ContentControl
         var dash = new Rectangle { StrokeThickness = 1.5, StrokeDashArray = [4, 2.67], RadiusX = 12, RadiusY = 12, Opacity = 0.75 };
         dash.SetResourceReference(Shape.StrokeProperty, "amberBrush");
         area.Children.Add(dash);
-        area.Children.Add(PerdePreview.AreaLabel());
+        area.Children.Add(areaLabel);
         area.IsHitTestVisible = false;
         stage.Children.Add(area);
         stage.Children.Add(plate);
@@ -293,6 +294,7 @@ public sealed class GamePreview : ContentControl
         area.Margin = new Thickness(rect.Left, rect.Top, 0, 0);
         area.Width = rect.Width;
         area.Height = rect.Height;
+        PerdePreview.PlaceAreaLabel(areaLabel, rect.Top);
         // Plaka okunan alanın ortasında; alan çok inceyse perdenin alt beşte birinde (Mac plateY).
         plate.MaxWidth = width * 0.78;
         plate.Measure(new Size(plate.MaxWidth, double.PositiveInfinity));

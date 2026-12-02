@@ -207,6 +207,10 @@ private struct HomePerde: View {
 private struct AreaFrame: View {
     let rect: CGRect
 
+    /// Etiket çerçevenin üst kenarına oturur; çerçeve perdenin üstüne dayanınca (Tam Ekran) perde onu yarıdan kesiyordu,
+    /// o zaman etiket çerçevenin içine iner.
+    static func labelOffset(top: CGFloat) -> CGFloat { top < 11 ? DS.space("xs") : -11 }
+
     var body: some View {
         RoundedRectangle(cornerRadius: DS.radius("control"), style: .continuous)
             .strokeBorder(Color.dsAmber.opacity(0.75), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
@@ -218,7 +222,7 @@ private struct AreaFrame: View {
                     .padding(.horizontal, DS.space("xs"))
                     .frame(height: 22)
                     .background(Color.dsAmber, in: Capsule(style: .circular))
-                    .offset(x: DS.space("s"), y: -11)
+                    .offset(x: DS.space("s"), y: Self.labelOffset(top: rect.minY))
             }
             .position(x: rect.midX, y: rect.midY)
             .allowsHitTesting(false)

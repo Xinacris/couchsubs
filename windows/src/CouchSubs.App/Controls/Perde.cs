@@ -934,6 +934,13 @@ public sealed class PerdePreview : ContentControl
         return label;
     }
 
+    /// <summary>
+    /// Etiket okunan alanın üst kenarına oturur; alan perdenin üstüne dayanınca (Tam Ekran) perde onu yarıdan kesiyordu,
+    /// o zaman etiket alanın içine iner (Mac AreaFrame.labelOffset).
+    /// </summary>
+    internal static void PlaceAreaLabel(Border label, double areaTop) =>
+        label.Margin = new Thickness(10, areaTop < 11 ? 8 : -11, 0, 0);
+
     /// <summary>Altyazı satırı (konuşan adı amber); boşsa plaka gizli.</summary>
     public void SetLine(string? speaker, string? line, double size = 15, Brush? speakerBrush = null)
     {
