@@ -209,7 +209,11 @@ Android TV görüntü modu yalnız Android TV'de, zemin bandı, önceki satırla
 anahtarı; Windows'ta yazı tanıma, çeviri aygıtı, iş parçacığı, Xbox eski kare hızı, güvenlik duvarı) ve en altta tek
 "Gelişmiş ayarları varsayılana döndür" (yalnız bu sayfadakiler). Her seçimin altında ne yaptığını söyleyen tek satır
 durur; onay kutusu yoktur, seçimler sekme (`DSTabs`) ya da anahtardır. Bilgisayarda solda bölüm menüsü, sağda seçili
-bölüm; telefonda kökte beş bölüm satırı. Alt sayfalar `›` satırıyla açılır, geri dönüşlüdür. Eski bölümlere giden
+bölüm; menü ve bölüm birlikte pencerede ortalanır, bölüm en çok `settingsColumn` (1100) genişler. Geniş bölümde ilgili
+kartlar ikişer yan yana durur, aynı satırdakiler aynı boydadır (her kart en az `settingsCardMin`); geniş kartın içi iki
+sütuna ayrılır (her sütun en az `settingsSplitMin`), tek denetimli kartta başlık ve açıklama solda, seçim sağdadır; `›`
+satırları sığdığı kadar yan yana (en az `settingsRowMin`). Pencere daralınca hepsi kendiliğinden alt alta iner; gizli
+kart yer tutmaz (Mac `SettingsLayout.swift`, Windows `Controls/SettingsLayout.cs`). Telefonda kökte beş bölüm satırı. Alt sayfalar `›` satırıyla açılır, geri dönüşlüdür. Eski bölümlere giden
 bağlantılar ve uyarılar `SettingsGroup.of(legacySection:)` ile yeni yere gider. Yeni düzenden sonraki ilk açılışta bir
 kez "Ayarlar yenilendi" notu çıkar (`settingsLayoutNoticeSeen`).
 "Çeviri" bölümündeki "Çeviri motoru" seçiminde (Ücretsiz, Gemini, DeepL, Diğer; altında kısa not) ücretli motorda kısa açıklama, model

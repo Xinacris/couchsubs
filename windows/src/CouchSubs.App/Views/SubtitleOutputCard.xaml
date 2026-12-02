@@ -9,19 +9,22 @@
              xmlns:local="clr-namespace:CouchSubs.App.Views">
     <!-- Mac OutputSettings: kart başlığı "Altyazıyı göster", kısa etiketli seçici (TV / Bu Bilgisayar / İkisi de / Yalnız Yayın (OBS)), anlamı
          altındaki cümlede. OBS adresleri kopyala simgesi kutunun içinde olan tam yuvarlak kutularda (CopyField). -->
-    <c:Card Title="{t:T 'Show Subtitles On'}">
+    <c:Card x:Name="OutputFrame" Title="{t:T 'Show Subtitles On'}">
         <c:SpacedStack>
-            <StackPanel>
-                <Border Style="{StaticResource SegmentGroup}" HorizontalAlignment="Stretch">
-                    <UniformGrid Rows="1">
-                        <RadioButton x:Name="OutputTv" Content="TV" GroupName="subtitleOutput" Style="{StaticResource SegmentButton}" Checked="OnOutput" Tag="Tv" />
-                        <RadioButton x:Name="OutputComputer" Content="{t:T 'This Computer'}" GroupName="subtitleOutput" Style="{StaticResource SegmentButton}" Checked="OnOutput" Tag="Computer" />
-                        <RadioButton x:Name="OutputBoth" Content="{t:T 'Both'}" GroupName="subtitleOutput" Style="{StaticResource SegmentButton}" Checked="OnOutput" Tag="Both" />
-                        <RadioButton x:Name="OutputObs" Content="{t:T 'Stream Only (OBS)'}" GroupName="subtitleOutput" Style="{StaticResource SegmentButton}" Checked="OnOutput" Tag="Obs" />
-                    </UniformGrid>
-                </Border>
-                <TextBlock x:Name="OutputHint" Style="{StaticResource HintText}" Margin="{t:Sp '0,unitHint,0,0'}" />
-            </StackPanel>
+            <!-- Ayarlar'da (Detailed) başlık solda, seçici sağda (Mac SettingsCompactRow); ana ekranda başlık kartın üstünde. -->
+            <c:SettingsCompactRow x:Name="OutputRow">
+                <StackPanel>
+                    <Border Style="{StaticResource SegmentGroup}" HorizontalAlignment="Stretch">
+                        <UniformGrid Rows="1">
+                            <RadioButton x:Name="OutputTv" Content="TV" GroupName="subtitleOutput" Style="{StaticResource SegmentButton}" Checked="OnOutput" Tag="Tv" />
+                            <RadioButton x:Name="OutputComputer" Content="{t:T 'This Computer'}" GroupName="subtitleOutput" Style="{StaticResource SegmentButton}" Checked="OnOutput" Tag="Computer" />
+                            <RadioButton x:Name="OutputBoth" Content="{t:T 'Both'}" GroupName="subtitleOutput" Style="{StaticResource SegmentButton}" Checked="OnOutput" Tag="Both" />
+                            <RadioButton x:Name="OutputObs" Content="{t:T 'Stream Only (OBS)'}" GroupName="subtitleOutput" Style="{StaticResource SegmentButton}" Checked="OnOutput" Tag="Obs" />
+                        </UniformGrid>
+                    </Border>
+                    <TextBlock x:Name="OutputHint" Style="{StaticResource HintText}" Margin="{t:Sp '0,unitHint,0,0'}" />
+                </StackPanel>
+            </c:SettingsCompactRow>
             <!-- "Yalnız OBS (yayın)": TV aranmaz, bilgisayar ekranında pencere açılmaz; altyazı yalnız OBS katmanına gider (Mac ile aynı). -->
             <c:SpacedStack x:Name="ObsPanel" Gap="s">
                 <TextBlock Style="{StaticResource HintText}"

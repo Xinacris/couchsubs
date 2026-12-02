@@ -70,11 +70,12 @@ public sealed class AppearanceEditor : Grid
     public AppearanceEditor(AppController controller)
     {
         this.controller = controller;
-        ColumnDefinitions.Add(new ColumnDefinition());
-        ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Sp.V("l")) });
-        ColumnDefinitions.Add(new ColumnDefinition());
-        // Dar pencerede ayarlar önizlemenin altına iner (SettingsView'daki iki sütunlu sayfalarla aynı eşik).
-        Responsive.SetStackBelow(this, Responsive.TwoColumnMin);
+        // Geniş düzen (Mac LookCard / NameCard): üstte tek "Görünüm" kartı, içi iki sütun (SettingsSplit; solda önizleme, deneme,
+        // boyut ve kalın yazı; sağda zemin, koyuluk, köşe ve yazı rengi), altında tam genişlik "Karakter Adı" kartı. Dar
+        // bölümde kartın sütunları alt alta iner.
+        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        RowDefinitions.Add(new RowDefinition { Height = new GridLength(Sp.V("l")) });
+        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         var l = Localizer.Current;
 
         // Sol: önizleme (Mac: "TV'deki altyazılar" kartı).
@@ -92,7 +93,6 @@ public sealed class AppearanceEditor : Grid
         });
         lowContrast.Text = l["The text color is too close to the background; it may be hard to read on the TV."];
         preview.Children.Add(lowContrast);
-        preview.Children.Add(Hint("Applies the same on the TV, phone and computer screen.", new Thickness(0)));
         // Mac SubtitleLookSettings: önizlemenin altında "Deneme Altyazısı Gönder" ve ne yaptığı.
         var test = new Button { Content = l["Send Test Subtitle"], HorizontalAlignment = HorizontalAlignment.Left };
         test.Click += (_, _) => controller.SendTestSubtitle();
@@ -100,8 +100,6 @@ public sealed class AppearanceEditor : Grid
         testUnit.Children.Add(test);
         testUnit.Children.Add(Hint("Shows a sample line wherever the subtitles go.", Sp.T("0", "unitHint", "0", "0")));
         preview.Children.Add(testUnit);
-        var left = new Card { Title = l["Look"], Content = preview, VerticalAlignment = VerticalAlignment.Top };
-        Children.Add(left);
 
         // Sağ: ayarlar; her biri bir birim (başlık üstte, denetim altta, açıklama altında), aralar 24, ayraç yok.
         var right = new SpacedStack();
@@ -126,7 +124,8 @@ public sealed class AppearanceEditor : Grid
         range.Children.Add(low);
         sizeUnit.Children.Add(range);
         sizeUnit.Children.Add(Hint("Applies the same on the TV, phone and computer screen.", Sp.T("0", "unitHint", "0", "0")));
-        right.Children.Add(sizeUnit);
+        // Boyut önizlemenin altında durur (sol sütun); sağ sütun renklere kalır.
+        preview.Children.Add(sizeUnit);
         size.ValueChanged += (_, e) =>
         {
             sizeValue.Text = Localizer.Current.Format("%lld px", (int)e.NewValue);
@@ -187,7 +186,9 @@ public sealed class AppearanceEditor : Grid
         bold.Divider = false;
         bold.Checked += (_, _) => Save(style => style with { Bold = true });
         bold.Unchecked += (_, _) => Save(style => style with { Bold = false });
-        right.Children.Add(bold);
+        preview.Children.Add(bold);
+        var lookCard = new Card { Title = l["Look"], Content = new SettingsSplit { Children = { preview, right } } };
+        Children.Add(lookCard);
 
         var modes = Segments(["Same as Text", "Single Color", "By Character", "Whole Line"], nameModes, index =>
         {
@@ -196,25 +197,21 @@ public sealed class AppearanceEditor : Grid
             ShowNameArea();
             Preview();
         });
-        var nameUnit = new StackPanel();
-        nameUnit.Children.Add(modes);
-        nameArea.Margin = Sp.T("0", "m", "0", "0");
-        nameUnit.Children.Add(nameArea);
-        var rightCard = new Card { Content = right, VerticalAlignment = VerticalAlignment.Top };
         // Karakter adı: adı göster (ShowSpeakerNames) ve ad rengi (Yazıyla Aynı / Tek Renk / Karaktere Göre / Tüm Satır).
+        // Geniş kartta "Ad Rengi" başlığı solda, seçim sağda (Mac SettingsCompactRow); renkler ve kişiler altında.
         var names = new SpacedStack();
         showName.Content = l["Show the Name"];
         showName.Description = l["The speaking character's name is written before the line."];
         showName.Checked += (_, _) => SaveShowName(true);
         showName.Unchecked += (_, _) => SaveShowName(false);
         names.Children.Add(showName);
-        names.Children.Add(Unit("Name Color", nameUnit));
-        var nameCard = new Card { Title = l["Character Name"], Content = names, VerticalAlignment = VerticalAlignment.Top };
-        var rightColumn = new SpacedStack { Gap = "l" };
-        rightColumn.Children.Add(rightCard);
-        rightColumn.Children.Add(nameCard);
-        SetColumn(rightColumn, 2);
-        Children.Add(rightColumn);
+        var nameTitle = UnitTitle("Name Color");
+        nameTitle.VerticalAlignment = VerticalAlignment.Center;
+        names.Children.Add(new SettingsSplit { Ratio = 1.0 / 3, Center = true, StackGap = "unitTitle", Children = { nameTitle, modes } });
+        names.Children.Add(nameArea);
+        var nameCard = new Card { Title = l["Character Name"], Content = names };
+        SetRow(nameCard, 2);
+        Children.Add(nameCard);
 
         Load();
         loading = false;

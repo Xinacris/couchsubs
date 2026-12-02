@@ -140,6 +140,9 @@ public partial class SettingsView : UserControl
         Loaded += (_, _) => MoveSelection(false);
         NavHost.SizeChanged += (_, _) => MoveSelection(false);
         SizeChanged += (_, e) => { if (e.WidthChanged) UseCompactNav(ActualWidth < CompactNavBelow); };
+        // Menü ve bölüm birlikte ortalanır (Mac SettingsPage): Stretch hizalı Grid, MaxWidth'ten geniş pencerede ortada durur.
+        // Bölüm sütunu en çok settingsColumn; şablonun sağındaki kaydırma çubuğu payı (SettingsColumnGutter) da sayılır.
+        PageGroup.MaxWidth = Palette.Size["settingsNav"] + Sp.V("l") + Palette.Size["settingsColumn"] + SettingsColumnGutter;
         Unloaded += (_, _) => StopRecording();
         loading = false;
     }
@@ -1563,6 +1566,9 @@ public partial class SettingsView : UserControl
         if (extras && area == 0 && controller.Settings.ExtraAreas.Count > 0) ShowArea(1);
         else if (!extras && area != 0) ShowArea(0);
     }
+
+    /// <summary>SettingsPageTabs şablonunda bölüm sütununun sağındaki kaydırma çubuğu payı (Styles.xaml, "0,24,8,0").</summary>
+    private const double SettingsColumnGutter = 8;
 
     /// <summary>Bu genişliğin altında soldaki menü yalnız simgelere iner (ad ipucunda); sağdaki sayfaya yer kalır.</summary>
     private const double CompactNavBelow = 1000;

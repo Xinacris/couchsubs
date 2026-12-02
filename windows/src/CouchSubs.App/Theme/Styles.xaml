@@ -2106,12 +2106,13 @@
                 <ControlTemplate TargetType="TabControl">
                     <Grid>
                         <StackPanel IsItemsHost="True" Visibility="Collapsed" />
-                        <!-- Tek sütun, genişliği sınırlı (size.settingsColumn, Mac ile aynı); çubuklara yaklaşan içerik ince
-                             şeritte solar (ScrollFade; #1617). -->
+                        <!-- Bölüm sütunu, genişliği sınırlı (size.settingsColumn, Mac ile aynı); içinde kartlar sığdığı kadar ikişer
+                             yan yana (SettingsGrid). Çubuklara yaklaşan içerik ince şeritte solar (ScrollFade; #1617). -->
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"
                                       c:ScrollFade.Insets="{DynamicResource shell.inset}">
                             <Border Padding="{DynamicResource shell.inset}">
-                                <!-- Sütun pencereyle daralır, en çok settingsColumn genişler ve solda (menünün yanında) durur. -->
+                                <!-- Sütun pencereyle daralır, en çok settingsColumn genişler ve menünün yanında durur; menüyle birlikte
+                                     pencerede ortalanır (SettingsView › PageGroup). -->
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" MaxWidth="{DynamicResource size.settingsColumn}" />

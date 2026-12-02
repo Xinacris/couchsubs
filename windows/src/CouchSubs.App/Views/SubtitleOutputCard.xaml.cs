@@ -82,6 +82,10 @@ public partial class SubtitleOutputCard : UserControl
         OutputNetworkObsAddress.Text = controller.NetworkObsAddress ?? "";
         OutputNetworkObsPanel.Visibility = controller.NetworkObsAddress is null ? Visibility.Collapsed : Visibility.Visible;
         WindowHint.Visibility = Detailed ? Visibility.Visible : Visibility.Collapsed;
+        // Ayarlar'ın geniş düzeni: başlık kartın üstünden satırın soluna geçer (Mac SettingsCompactRow).
+        var title = CouchSubs.Core.Localizer.Current["Show Subtitles On"];
+        OutputFrame.Title = Detailed ? null : title;
+        OutputRow.Title = Detailed ? title : null;
         SecondScreenEntry.Visibility = Detailed ? Visibility.Collapsed : Visibility.Visible;
         ClickThrough.IsChecked = settings.OverlayClickThrough;
         ClickThroughHint.Visibility = Detailed || settings.OverlayClickThrough ? Visibility.Visible : Visibility.Collapsed;

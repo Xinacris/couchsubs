@@ -22,6 +22,7 @@ struct DSCard<Content: View>: View {
     /// Yüzey ile içerik arasında çizilen zemin (ör. Ayarlar menüsünün hareketli renk geçişi).
     var backdrop: AnyView?
     @ViewBuilder var content: Content
+    @Environment(\.dsCardFillsHeight) private var fillsHeight
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: DS.radius("card"), style: .continuous)
@@ -56,8 +57,23 @@ struct DSCard<Content: View>: View {
         VStack(alignment: .leading, spacing: spacing) { content }
             .environment(\.csInsideCard, true)
             .environment(\.dsCardSpacing, spacing)
-            .frame(maxWidth: .infinity, alignment: .topLeading)
+            // Kartın içindeki kartlar ve seçenekler satır boyuna uzamaz; yalnız bu kart (Ayarlar ızgarası) uzar.
+            .environment(\.dsCardFillsHeight, false)
+            .frame(maxWidth: .infinity, maxHeight: fillsHeight ? .infinity : nil, alignment: .topLeading)
             .padding(padding)
+    }
+}
+
+private struct DSCardFillsHeightKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// Kart (ve seçenek satırı) önerilen yüksekliği doldurur: Ayarlar ızgarasında yan yana duran kartlar aynı boyda
+    /// görünür (`SettingsGrid`). Varsayılan kapalı; kart kendi içeriği için yeniden kapatır.
+    var dsCardFillsHeight: Bool {
+        get { self[DSCardFillsHeightKey.self] }
+        set { self[DSCardFillsHeightKey.self] = newValue }
     }
 }
 
@@ -546,6 +562,7 @@ private struct DSOptionBody: View {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.isFocused) private var isFocused
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dsCardFillsHeight) private var fillsHeight
     @State private var hovering = false
 
     var body: some View {
@@ -556,7 +573,8 @@ private struct DSOptionBody: View {
         }
         .padding(.horizontal, DS.space("m"))
         .padding(.vertical, DS.space("xs"))
-        .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .leading)
+        // Ayarlar'da yan yana duran seçenekler aynı boyda (SettingsRows).
+        .frame(maxWidth: .infinity, minHeight: minHeight, maxHeight: fillsHeight ? .infinity : nil, alignment: .leading)
         .background(hovering && !selected ? Color.dsSurfaceHigh : Color.dsSurface, in: shape)
         .overlay(shape.strokeBorder(hovering && !selected ? Color.dsBorderStrong : Color.dsBorder, lineWidth: 1))
         // Seçili: 2 pt amber iç kenar + amber yumuşak dolgu + hafif ışıma (Perde).
