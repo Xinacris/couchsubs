@@ -34,6 +34,9 @@ function render() {
     var hideTimer = null, shownAt = 0, diag = {};
     function renderDiag() {}
     function hidePrevious() {}
+    var historyOn = false;
+    function clearHistory() {}
+    function historyItems() { return []; }
     ${app.indexOf('  var pageProbe = null;') >= 0 ? app.slice(app.indexOf('  var pageProbe = null;'), app.indexOf('\n  var server = null;')) : ''}
     ${app.slice(start, end)}
     ${app.slice(hideStart, hideEnd)}
