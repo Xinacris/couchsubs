@@ -590,6 +590,50 @@ public class SubtitleServerTests
         Assert.Contains("\"corners\":\"round\"", data);
     }
 
+    /// "Geçmiş": varsayılan kapalı, 5 satır, 20 sn; TV'ye history, historyLines, historyFade gider; eski kayıtta alanlar yoksa
+    /// varsayılanlar, aralık dışı değerler sınırlanır, öbür ayarlar korunur (Mac testHistoryIsSentSavedAndOldStyleDefaultsOff).
+    [Fact]
+    public async Task HistoryIsSentSavedAndOldStyleDefaultsOff()
+    {
+        var style = new SubtitleStyle();
+        Assert.False(style.History);
+        Assert.Equal(5, style.HistoryLines);
+        Assert.Equal(20, style.HistoryFade);
+
+        using var server = new SubtitleServer(0);
+        var port = await server.StartAsync();
+        server.SendStyle(style with { History = true, HistoryLines = 7, HistoryFade = 0 });
+        using var response = await Http.GetAsync($"http://127.0.0.1:{port}/events", HttpCompletionOption.ResponseHeadersRead);
+        using var reader = new StreamReader(await response.Content.ReadAsStreamAsync());
+        string? data = null;
+        while (await reader.ReadLineAsync() is { } line)
+            if (line.StartsWith("data:")) { data = line; break; }
+        Assert.Contains("\"history\":true", data);
+        Assert.Contains("\"historyLines\":7", data);
+        Assert.Contains("\"historyFade\":0", data);
+
+        var saved = System.Text.Json.JsonSerializer.Serialize(style with { History = true, HistoryLines = 7, HistoryFade = 0 });
+        Assert.Contains("\"History\":true", saved);
+        var decoded = System.Text.Json.JsonSerializer.Deserialize<SubtitleStyle>(saved)!;
+        Assert.True(decoded.History);
+        Assert.Equal(7, decoded.HistoryLines);
+        Assert.Equal(0, decoded.HistoryFade);
+
+        var old = System.Text.Json.JsonSerializer.Deserialize<SubtitleStyle>("{\"FontSize\":58,\"StackPrevious\":false}")!;
+        Assert.False(old.History);
+        Assert.Equal(5, old.HistoryLines);
+        Assert.Equal(20, old.HistoryFade);
+        Assert.False(old.StackPrevious);
+        Assert.Equal(58, old.FontSize);
+
+        var wild = System.Text.Json.JsonSerializer.Deserialize<SubtitleStyle>("{\"FontSize\":58,\"HistoryLines\":40,\"HistoryFade\":-3}")!;
+        Assert.Equal(8, wild.HistoryLines);
+        Assert.Equal(0, wild.HistoryFade);
+        Assert.Equal(58, wild.FontSize);
+        Assert.Equal(3, (style with { HistoryLines = 1 }).HistoryLines);
+        Assert.Equal(5, (style with { HistoryFade = 2 }).HistoryFade);
+    }
+
     /// Köşeli kutu (#1613) TV'ye "corners":"square" olarak gider; eski kayıtta alan yoksa yuvarlak; kayıtta adıyla durur.
     [Fact]
     public async Task SquareCornersGoToTheTv()

@@ -29,6 +29,21 @@ public enum GamePhoneChoice { Off, Panel, Bubbles }
 public enum GamePacksChoice { Off, On, PackOnly }
 
 /// <summary>
+/// "Önceki satırlar" (Ayarlar › Altyazı): Kapalı · Hızlı konuşmada · Geçmiş. İki görünüm alanının yerini alır:
+/// Style.StackPrevious ve Style.History. Geçmiş'in satır sayısı (HistoryLines) ve solma süresi (HistoryFade) ayrı alanlardır,
+/// seçim onlara dokunmaz. Mac/iPhone ve Android PreviousLinesChoice ile aynı.
+/// </summary>
+public enum PreviousLinesChoice
+{
+    /// <summary>Yeni satır eskisinin yerine geçer.</summary>
+    Off,
+    /// <summary>Hızlı konuşmada önceki bir iki satır kısa süre üstte kalır (eski "Hızlı konuşmada önceki satırları üstte göster").</summary>
+    Fast,
+    /// <summary>Sohbet geçmişi gibi: son satırlar alt alta kalır, yeni satır gelince eskiler yukarı kayar.</summary>
+    History,
+}
+
+/// <summary>
 /// Çeviri hızı: Hızlı (kötü okunan satır beklenmez), Dengeli (önerilen bekleme süreleri), Doğru (cümle tamamlanana dek daha
 /// uzun beklenir). Gelişmiş'teki iki bekleme kaydırıcısının (MisreadWaitMs, PartialWaitMs) hazır değerleridir; onlar elle
 /// başka değere çekilince hiçbiri seçili değildir ("Özel", null). Mac/iPhone ve Android TranslationPace ile aynı.
@@ -178,6 +193,18 @@ public static class SettingsChoices
     /// <summary>Karakter adı rengini yazar: mod ve SpeakerColors birlikte (ikinci "Konuşan adını renklendir" gereksizleşir).</summary>
     public static UserSettings WithNameColorChoice(this UserSettings s, NameColorMode mode) =>
         s with { Style = s.Style with { NameColorMode = mode }, SpeakerColors = mode != NameColorMode.Text };
+
+    /// <summary>Önceki satırlar seçimi. Okuma: History → Geçmiş; StackPrevious → Hızlı konuşmada; değilse Kapalı.</summary>
+    public static PreviousLinesChoice PreviousLinesChoiceOf(this UserSettings s) =>
+        s.Style.History ? PreviousLinesChoice.History : s.Style.StackPrevious ? PreviousLinesChoice.Fast : PreviousLinesChoice.Off;
+
+    /// <summary>
+    /// Önceki satırlar seçimini yazar. Geçmiş, History ile birlikte StackPrevious'ı da açar (geçmişi tanımayan eski TV
+    /// uygulaması hızlı konuşmada önceki satırları gösterir); Hızlı konuşmada ve Kapalı geçmişi kapatır. Satır sayısı ve
+    /// solma süresi korunur.
+    /// </summary>
+    public static UserSettings WithPreviousLinesChoice(this UserSettings s, PreviousLinesChoice choice) =>
+        s with { Style = s.Style with { History = choice == PreviousLinesChoice.History, StackPrevious = choice != PreviousLinesChoice.Off } };
 
     /// <summary>
     /// Uygulama › Gelişmiş › "Tümünü varsayılana döndür": Gelişmiş'teki ortak teknik ayarlar varsayılana döner (iki bekleme,

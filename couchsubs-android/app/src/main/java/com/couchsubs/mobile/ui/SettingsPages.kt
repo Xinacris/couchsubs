@@ -7,6 +7,8 @@ package com.couchsubs.mobile.ui
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
@@ -64,6 +66,8 @@ import com.couchsubs.mobile.tv.TvBrand
 import com.couchsubs.mobile.Services
 import com.couchsubs.mobile.account.Backend
 import com.couchsubs.mobile.core.NameColorMode
+import com.couchsubs.mobile.core.PreviousLinesChoice
+import com.couchsubs.mobile.core.SubtitleStyle
 import com.couchsubs.mobile.core.OverlayCover
 import com.couchsubs.mobile.core.SpeakerColors
 import com.couchsubs.mobile.core.SubtitleBackgroundShape
@@ -306,6 +310,7 @@ private fun SubtitlesPage(onOpen: (SettingsPageId) -> Unit) {
         }
     }
     LookTiles()
+    PreviousLinesTile()
     if (target.usesPlacement) PlacementTile()
     Tile(Modifier.fillMaxWidth()) {
         var sent by remember { mutableStateOf(false) }
@@ -432,6 +437,56 @@ private fun LookTiles() {
                 NameColorMode.SPEAKER, NameColorMode.LINE -> CharacterColors(style.characterColors) { key, hex ->
                     look.change { characterColors = characterColors + (key to hex) }
                     test()
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Önceki Satırlar (Mac, iPhone ve Windows ile aynı kart): Kapalı · Hızlı Konuşmada · Geçmiş; Geçmiş'te satır sayısı (3–8) ve
+ * sessizlikte solma süresi. Eski Gelişmiş › "Hızlı konuşmada önceki satırları üstte göster" anahtarının yerini alır. Her
+ * değişiklik kaydedilir, TV'ye yeni görünüm gider (STYLE_KEYS) ve deneme altyazısı gösterilir.
+ */
+@Composable
+internal fun PreviousLinesTile() {
+    val context = LocalContext.current
+    val settings = Services.settings
+    var choice by remember { mutableStateOf(settings.previousLinesChoice) }
+    var lines by remember { mutableStateOf(settings.historyLines) }
+    var fade by remember { mutableStateOf(settings.historyFade) }
+    fun test() { TranslationService.testSubtitle(context, context.getString(R.string.test_subtitle_text)) }
+    Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
+        val choices = PreviousLinesChoice.entries
+        SettingUnit(stringResource(R.string.settings_previous_lines), stringResource(when (choice) {
+            PreviousLinesChoice.OFF -> R.string.settings_previous_off_note
+            PreviousLinesChoice.FAST -> R.string.settings_previous_fast_note
+            PreviousLinesChoice.HISTORY -> R.string.settings_previous_history_note
+        })) {
+            Segmented(listOf(stringResource(R.string.settings_previous_off), stringResource(R.string.settings_previous_fast),
+                stringResource(R.string.settings_previous_history)), choices.indexOf(choice)) { index ->
+                choice = choices[index]
+                settings.setPreviousLinesChoice(choice)
+                test()
+            }
+        }
+        AnimatedVisibility(choice == PreviousLinesChoice.HISTORY, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+            Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.unit)) {
+                val counts = SubtitleStyle.HISTORY_LINE_RANGE.toList()
+                SettingUnit(stringResource(R.string.settings_history_lines), stringResource(R.string.settings_history_lines_note)) {
+                    Segmented(counts.map { it.toString() }, counts.indexOf(lines)) { index ->
+                        lines = counts[index]
+                        settings.historyLines = lines
+                    }
+                }
+                val fades = SubtitleStyle.HISTORY_FADE_CHOICES
+                SettingUnit(stringResource(R.string.settings_history_fade), stringResource(R.string.settings_history_fade_note)) {
+                    Segmented(fades.map {
+                        if (it == 0) stringResource(R.string.settings_history_fade_never) else stringResource(R.string.settings_history_fade_seconds, it)
+                    }, fades.indexOf(fade)) { index ->
+                        fade = fades[index]
+                        settings.historyFade = fade
+                    }
                 }
             }
         }
@@ -1171,7 +1226,6 @@ private fun AdvancedPage() {
         }
     }
     var shape by remember { mutableStateOf(settings.tvBackgroundShape) }
-    var stackPrevious by remember { mutableStateOf(settings.stackPrevious) }
     var displayMode by remember { mutableStateOf(settings.tvDisplayMode) }
     Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
         SectionTitle(stringResource(R.string.ss_subtitles))
@@ -1181,9 +1235,6 @@ private fun AdvancedPage() {
                 shape = if (it == 1) SubtitleBackgroundShape.BAND else SubtitleBackgroundShape.FIT
                 settings.tvBackgroundShape = shape
             }
-        }
-        SwitchRow(stringResource(R.string.settings_stack_previous), stringResource(R.string.settings_stack_previous_note), stackPrevious) {
-            stackPrevious = it; settings.stackPrevious = it
         }
         // Yalnız Android TV uygulaması kullanır: bazı TV'lerde (ör. TCL) uygulama içindeki PS5 görüntüsü siyah kalıyor. Seçim
         // yalnız eşli TV Android TV iken görünür (öteki markalarda etkisi yok; iPhone ile aynı).

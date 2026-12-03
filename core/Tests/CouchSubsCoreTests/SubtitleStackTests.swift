@@ -155,4 +155,113 @@ final class SubtitleStackTests: XCTestCase {
         XCTAssertTrue(SubtitleStack.sameLine("Kapıyı a", "Kapıyı aç!"))
         XCTAssertFalse(SubtitleStack.sameLine("No!", "Not now!"))
     }
+
+    // MARK: - Geçmiş (sohbet geçmişi gibi)
+
+    private func historyStack(lines: Int = 5, fade: TimeInterval = 20) -> SubtitleStack {
+        var stack = SubtitleStack()
+        stack.history = true
+        stack.historyLines = lines
+        stack.historyFade = fade
+        return stack
+    }
+
+    /// Yeni satır gelince eskiler yukarı kayar, en yenisi en altta; en çok `historyLines` satır, en eskisi düşer. Satır
+    /// geçmişe geçerken kimliğini korur (görünüm onu yerinden yukarı kaydırır).
+    func testHistoryKeepsLastLinesOldestOnTop() {
+        var stack = historyStack(lines: 3)
+        stack.show("Bir", durationMs: 2000, now: 0)
+        let first = stack.lines(at: 0)[0].id
+        stack.show("İki", durationMs: 2000, now: 5)
+        stack.show("Üç", durationMs: 2000, now: 10)
+        XCTAssertEqual(texts(stack, at: 10), ["Bir", "İki", "Üç"])
+        XCTAssertEqual(stack.lines(at: 10).map(\.role), [.history, .history, .current])
+        XCTAssertEqual(stack.lines(at: 10)[0].id, first)
+        stack.show("Dört", durationMs: 2000, now: 12)
+        XCTAssertEqual(texts(stack, at: 12), ["İki", "Üç", "Dört"])
+    }
+
+    /// Eskiler kademeli solar: en yeni 1, en eski 0,55.
+    func testHistoryOpacitySteps() {
+        var stack = historyStack(lines: 5)
+        for (i, text) in ["A satırı", "B satırı", "C satırı", "D satırı", "E satırı"].enumerated() {
+            stack.show(text, durationMs: 2000, now: Double(i))
+        }
+        let dims = stack.lines(at: 4).map(\.dim)
+        XCTAssertEqual(dims.count, 5)
+        XCTAssertEqual(dims.first!, 0.55, accuracy: 0.001)
+        XCTAssertEqual(dims.last!, 1, accuracy: 0.001)
+        XCTAssertEqual(dims, dims.sorted())
+        XCTAssertEqual(SubtitleStack.historyOpacity(age: 1, lines: 5), 0.8875, accuracy: 0.001)
+        XCTAssertEqual(SubtitleStack.historyOpacity(age: 9, lines: 3), 0.55, accuracy: 0.001)
+    }
+
+    /// "Temizle" geçmişi kaldırmaz; süre dolunca hepsi birlikte solar, sonra kalkar.
+    func testHistoryIgnoresClearAndFadesAfterQuietTime() {
+        var stack = historyStack(lines: 5, fade: 20)
+        stack.show("Bir", durationMs: 2000, now: 0)
+        stack.show("İki", durationMs: 2000, now: 3)
+        stack.clear(now: 6)
+        XCTAssertEqual(texts(stack, at: 10), ["Bir", "İki"])
+        XCTAssertEqual(stack.lines(at: 22.9).map(\.fading), [false, false])
+        XCTAssertEqual(stack.nextChange(after: 10), 23)
+        XCTAssertEqual(stack.lines(at: 23.5).map(\.fading), [true, true])
+        XCTAssertTrue(stack.isEmpty(at: 24))
+    }
+
+    /// "Hiç solmasın": satırlar yeni satır gelene dek kalır; değişecek an yoktur.
+    func testHistoryNeverFades() {
+        var stack = historyStack(fade: 0)
+        stack.show("Bir", durationMs: 2000, now: 0)
+        XCTAssertEqual(texts(stack, at: 3600), ["Bir"])
+        XCTAssertNil(stack.nextChange(after: 1))
+        stack.hide()
+        XCTAssertTrue(stack.isEmpty(at: 1))
+    }
+
+    /// Aynı cümlenin yeni okunuşu (ya da `replaces`) yerine geçer, kaymaz; geçmişte olan satır ikinci kez durmaz.
+    func testHistoryDoesNotRepeatTheSameLine() {
+        var stack = historyStack()
+        stack.show("Kapı", durationMs: 2000, now: 0)
+        let id = stack.lines(at: 0)[0].id
+        stack.show("Kapı daha fazla dayanmaz.", durationMs: 2000, now: 0.5)
+        XCTAssertEqual(texts(stack, at: 0.5), ["Kapı daha fazla dayanmaz."])
+        XCTAssertEqual(stack.lines(at: 0.5)[0].id, id)
+        stack.show("Kaç!", durationMs: 2000, now: 1)
+        stack.show("Kaçç", durationMs: 2000, replaces: true, now: 1.2)
+        XCTAssertEqual(texts(stack, at: 1.2), ["Kapı daha fazla dayanmaz.", "Kaçç"])
+        stack.show("Lucia: Ne?", durationMs: 2000, now: 2)
+        stack.show("Kapı daha fazla dayanmaz.", durationMs: 2000, now: 3)
+        XCTAssertEqual(texts(stack, at: 3), ["Kaçç", "Lucia: Ne?", "Kapı daha fazla dayanmaz."])
+    }
+
+    /// Görev paneli geçmişe girmez, görünürken tek başınadır; sonraki satırda geçmiş yine görünür.
+    func testHistoryParagraphsShowAlone() {
+        var stack = historyStack()
+        stack.show("Bir", durationMs: 2000, now: 0)
+        stack.show("GÖREV\nKasayı bul", durationMs: 4000, paragraphs: true, now: 1)
+        XCTAssertEqual(texts(stack, at: 1), ["GÖREV\nKasayı bul"])
+        stack.show("İki", durationMs: 2000, now: 2)
+        XCTAssertEqual(texts(stack, at: 2), ["Bir", "İki"])
+    }
+
+    /// Geçmiş kapanınca eski satırlar hemen gider; satır sayısı küçülünce fazlası düşer; ayarlar görünümden alınır.
+    func testHistorySettingsFromStyle() {
+        var stack = historyStack(lines: 5)
+        for (i, text) in ["A satırı", "B satırı", "C satırı", "D satırı"].enumerated() {
+            stack.show(text, durationMs: 2000, now: Double(i))
+        }
+        stack.historyLines = 3
+        XCTAssertEqual(texts(stack, at: 3), ["B satırı", "C satırı", "D satırı"])
+        var style = SubtitleStyle()
+        style.history = false
+        stack.configure(style)
+        XCTAssertEqual(texts(stack, at: 3), ["D satırı"])
+        style.history = true
+        style.historyLines = 99
+        style.historyFade = 0
+        stack.configure(style)
+        XCTAssertEqual(stack.historyLines, 8)
+        XCTAssertEqual(stack.historyFade, 0)
+    }
 }

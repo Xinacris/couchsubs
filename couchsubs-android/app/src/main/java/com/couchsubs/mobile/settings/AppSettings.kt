@@ -494,6 +494,7 @@ class AppSettings(context: Context) : AreaStore {
             packsEnabled = packsEnabled, packOnlySubtitles = packOnlySubtitles, misreadWaitMs = misreadWaitMs,
             partialWaitMs = partialWaitMs, speakerColors = speakerColors, nameColorMode = nameColorMode,
             fastSubtitleDetection = fastSubtitleDetection, setTextApart = setTextApart, screenTextBeside = screenTextBeside,
+            stackPrevious = stackPrevious, history = history, historyLines = historyLines, historyFade = historyFade,
         )
 
     /**
@@ -534,6 +535,11 @@ class AppSettings(context: Context) : AreaStore {
     /** Hız; null "Özel" (bekleme kaydırıcıları elle başka değerde). null yazmak hiçbir şeyi değiştirmez. */
     val translationPace: TranslationPace? get() = SettingsChoices.pace(choiceFields)
     fun setTranslationPace(pace: TranslationPace?) = applyChoiceFields(SettingsChoices.withPace(choiceFields, pace))
+
+    /** Önceki satırlar: Kapalı · Hızlı konuşmada · Geçmiş (stackPrevious ve history birlikte yazılır). */
+    val previousLinesChoice: com.couchsubs.mobile.core.PreviousLinesChoice get() = SettingsChoices.previousLines(choiceFields)
+    fun setPreviousLinesChoice(choice: com.couchsubs.mobile.core.PreviousLinesChoice) =
+        applyChoiceFields(SettingsChoices.withPreviousLines(choiceFields, choice))
 
     /** Karakter adı rengi: mod ve speakerColors birlikte yazılır. */
     val nameColorChoice: com.couchsubs.mobile.core.NameColorMode get() = SettingsChoices.nameColor(choiceFields)
@@ -577,10 +583,30 @@ class AppSettings(context: Context) : AreaStore {
         get() = com.couchsubs.mobile.core.SubtitleCorners.stored(prefs.getString("corners", null))
         set(value) = prefs.edit().putString("corners", value.name).apply()
 
-    /** Hızlı konuşmada önceki satırları üstte tut: varsayılan açık (Windows, Mac ve iPhone ile aynı). */
+    /**
+     * Hızlı konuşmada önceki satırları üstte tut: varsayılan açık (Windows, Mac ve iPhone ile aynı). Ayarlarda ayrı anahtar
+     * değil, "Önceki Satırlar" seçiminin parçası ([previousLinesChoice]).
+     */
     var stackPrevious: Boolean
         get() = prefs.getBoolean("stackPrevious", true)
         set(value) = prefs.edit().putBoolean("stackPrevious", value).apply()
+
+    /** "Geçmiş" (Ayarlar › Altyazı › Önceki Satırlar): eski kayıtta yoktur, kapalı (güncellemeden sonra görünüm değişmez). */
+    var history: Boolean
+        get() = prefs.getBoolean("history", false)
+        set(value) = prefs.edit().putBoolean("history", value).apply()
+
+    /** Geçmişte ekranda kalan en çok satır (en yeni dahil), 3–8; varsayılan 5. */
+    var historyLines: Int
+        get() = com.couchsubs.mobile.core.SubtitleStyle.clampedHistoryLines(
+            prefs.getInt("historyLines", com.couchsubs.mobile.core.SubtitleStyle.DEFAULT_HISTORY_LINES))
+        set(value) = prefs.edit().putInt("historyLines", com.couchsubs.mobile.core.SubtitleStyle.clampedHistoryLines(value)).apply()
+
+    /** Yeni satır gelmezse geçmişin solduğu süre (sn); 0 = hiç solmasın; varsayılan 20. */
+    var historyFade: Int
+        get() = com.couchsubs.mobile.core.SubtitleStyle.clampedHistoryFade(
+            prefs.getInt("historyFade", com.couchsubs.mobile.core.SubtitleStyle.DEFAULT_HISTORY_FADE))
+        set(value) = prefs.edit().putInt("historyFade", com.couchsubs.mobile.core.SubtitleStyle.clampedHistoryFade(value)).apply()
 
     /**
      * Android TV'de PS5 görüntüsünün nasıl gösterileceği. Bazı TV'lerde (ör. TCL) uygulama içindeki görüntü siyah kalıyor;
@@ -616,7 +642,7 @@ class AppSettings(context: Context) : AreaStore {
     val style: SubtitleStyle
         get() = SubtitleStyle(fontSize = fontSize, placement = tvPlacement,
             bottomPercent = tvBottomPercent, background = tvBackground, backgroundShape = tvBackgroundShape, corners = corners, bold = bold, textColor = textColor,
-            stackPrevious = stackPrevious, displayMode = tvDisplayMode, backgroundColor = backgroundColor, textHex = textHex,
+            stackPrevious = stackPrevious, history = history, historyLines = historyLines, historyFade = historyFade, displayMode = tvDisplayMode, backgroundColor = backgroundColor, textHex = textHex,
             nameColorMode = nameColorMode, nameHex = nameHex, characterColors = characterColors, nameOnly = nameOnly, hdmiInput = hdmiInput)
 
     /**
@@ -826,7 +852,7 @@ class AppSettings(context: Context) : AreaStore {
 
         /** Görünüm ayarlarının kayıt adları: biri değişince TV'ye yeni görünüm gider. */
         val STYLE_KEYS = setOf("subtitleScale", "fontSize", "textColor", "textHex", "tvFontSize", "tvBackground", "backgroundColor",
-            "tvBackgroundShape", "corners", "bold", "stackPrevious", "tvDisplayMode", "tvPlacement", "tvBottomPercent", "nameColorMode", "nameHex",
+            "tvBackgroundShape", "corners", "bold", "stackPrevious", "history", "historyLines", "historyFade", "tvDisplayMode", "tvPlacement", "tvBottomPercent", "nameColorMode", "nameHex",
             "characterColors", "nameOnly", "hdmiInput", "speakerColors")
 
         /** Oyunun dili seçenekleri (Mac/iPhone LanguageCard ile aynı sıra). */

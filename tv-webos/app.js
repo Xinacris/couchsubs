@@ -6,7 +6,7 @@
   'use strict';
 
   // TV uygulamasının sürümü: appinfo.json, tv-tizen/config.xml ve tv-android/app/build.gradle ile aynı tutulur.
-  var APP_VERSION = '0.9.133';
+  var APP_VERSION = '0.9.134';
   var t = window.t;
   var config = window.COUCHSUBS_CONFIG || {};
   var platform = window.COUCHSUBS_PLATFORM;
@@ -97,6 +97,20 @@
   var stackPrevious = load('stackPrevious') !== '0';
   // Üstteki satırlar: 'subtitle-prev' bir önceki, 'subtitle-prev2' iki önceki. Her birinin kendi zamanlayıcıları var.
   var previousTimers = { 'subtitle-prev': [null, null], 'subtitle-prev2': [null, null] };
+  // "Geçmiş" (TV uygulaması 0.9.134; bilgisayardaki Ayarlar › Altyazı › Önceki Satırlar › Geçmiş): son historyLines satır
+  // sohbet gibi alt alta kalır, en yenisi en altta (subtitle-text); eskiler #subtitle-history içinde, eskiden yeniye. Yeni
+  // satır gelince en yeni satır geçmişe geçer, eskiler yumuşakça yukarı kayar (FLIP), en üstteki solarak çıkar; eskiler
+  // kademeli solar (%100 → %55). "Temizle" geçmişi kaldırmaz; historyFadeMs boyunca yeni satır gelmezse bütün yığın 1 sn'de
+  // solar (0 = hiç). Bilgisayardaki SubtitleStack ile aynı kurallar. Alanı göndermeyen eski bilgisayarda kapalı.
+  var historyOn = false;
+  var historyMax = 5;
+  var historyFadeMs = 20000;
+  var HISTORY_FADE_OUT_MS = 1000;
+  var HISTORY_SLIDE_MS = 280;
+  var HISTORY_MIN_OPACITY = 0.55;
+  // Geçmişteki satır kimlikleri (yazı öğesi kimliği → soluklaştırma oranı; dimmedColor koyu zeminde rengi karıştırır).
+  var historyDim = {};
+  var historySeq = 0;
 
   var hideTimer = null;
   var panelTimer = null;
@@ -1304,9 +1318,13 @@
   function showSubtitle(text, duration, box, paragraphs, replaces, speakers) {
     var now = Date.now();
     var current = rawText('subtitle-text');
+    var slide = null;
     // Önceki satır kısa göründüyse yeni satırın üstünde kalır. Aynı cümlenin başka bir okunuşu (ya da yeniden gelen
     // satır) ikinci çeviri gibi durmasın diye üste çıkmaz; görev paneli gibi çok satırlı yazılar da üst üste binmez.
-    if (replacesCurrent(replaces, paragraphs)) {
+    if (historyOn) {
+      hidePrevious();
+      slide = pushHistory(current, text, paragraphs, replaces);
+    } else if (replacesCurrent(replaces, paragraphs)) {
       // Üstteki daha eski satırlar olduğu gibi kalır.
     } else if (stackPrevious && $('subtitle').className !== 'hidden' && current && now - shownAt < STACK_WITHIN_MS &&
         !paragraphs && !shownParagraphs && !sameLine(current, text) && !withinLines(current, text)) {
@@ -1329,14 +1347,176 @@
     setLineText('subtitle-text', text, paragraphs, fontBase, speakers);
     $('subtitle-text').style.textAlign = paragraphs ? 'left' : '';
     $('subtitle').className = '';
+    // Geçmiş görev panelinin yanında görünmez (panel tek başına); sonraki konuşmada yine görünür.
+    $('subtitle-history').style.display = historyOn && !paragraphs ? '' : 'none';
     layout();
+    if (slide) slide();
     setStatus('st-last', text.length > 40 ? text.slice(0, 40) + '…' : text);
     notePlace();
     clearTimeout(hideTimer);
     // Geçersiz ya da çok kısa süre yazıyı gösterir göstermez kaldırmasın.
     var ms = duration > 0 ? Math.max(MIN_VISIBLE_MS, duration) : Math.min(8000, 2000 + text.length * 60);
+    if (historyOn && !paragraphs) {
+      // Geçmiş: satırlar yeni satır gelene ya da sessizlik süresi dolana dek kalır, sonra bütün yığın birlikte solar.
+      if (!historyFadeMs) { shownUntil = Infinity; return; }
+      ms = isFinite(ms) ? Math.max(ms, historyFadeMs) : historyFadeMs;
+      shownUntil = now + ms + HISTORY_FADE_OUT_MS;
+      hideTimer = setTimeout(function () {
+        $('subtitle').className = 'history-fading';
+        hideTimer = setTimeout(function () { hideSubtitle('history'); }, HISTORY_FADE_OUT_MS);
+      }, ms);
+      return;
+    }
     shownUntil = now + ms;
     hideTimer = setTimeout(function () { hideSubtitle('timer'); }, ms);
+  }
+
+  // --- Geçmiş ---
+
+  // Yeni satır gelmeden önce: gösterilen satır (aynı cümle ya da yerine geçen okunuş değilse) geçmişe geçer, geçmişte
+  // zaten duran aynı satır silinir, en çok historyMax - 1 eski satır kalır. Döndürülen işlev yerleşimden sonra çağrılır:
+  // satırları eski yerlerinden yenisine kaydırır (FLIP; eski TV tarayıcısında -webkit- önekiyle).
+  function pushHistory(current, text, paragraphs, replaces) {
+    var list = $('subtitle-history');
+    var before = historyTops();
+    var shown = $('subtitle').className !== 'hidden' && current && !shownParagraphs;
+    var currentTop = shown ? pageRect($('subtitle-text').getBoundingClientRect()).top : null;
+    var moved = null;
+    if (shown && (paragraphs || !(replaces || sameLine(current, text) || withinLines(current, text)))) {
+      moved = addHistory(current, $('subtitle-text').speakers);
+    }
+    if (!paragraphs) {
+      var items = historyItems();
+      for (var i = 0; i < items.length; i++) {
+        if (items[i] === moved) continue;
+        var old = rawText(items[i].firstChild.id);
+        if (sameLine(old, text) || withinLines(old, text)) dropHistory(items[i], false);
+      }
+    }
+    var keep = Math.max(0, historyMax - 1);
+    var live = historyItems();
+    for (var j = 0; j < live.length - keep; j++) dropHistory(live[j], true);
+    paintHistory();
+    if (!list.firstChild) return null;
+    return function () { slideHistory(before, moved, currentTop); };
+  }
+
+  // Geçmişteki (kalkmakta olmayan) satır öğeleri, eskiden yeniye.
+  function historyItems() {
+    var result = [];
+    var children = $('subtitle-history').childNodes;
+    for (var i = 0; i < children.length; i++) {
+      if (children[i].nodeType === 1 && !children[i].leaving) result.push(children[i]);
+    }
+    return result;
+  }
+
+  function historyTops() {
+    var tops = {};
+    var children = $('subtitle-history').childNodes;
+    for (var i = 0; i < children.length; i++) {
+      if (children[i].nodeType === 1) tops[children[i].id] = pageRect(children[i].getBoundingClientRect()).top;
+    }
+    return tops;
+  }
+
+  function addHistory(text, speakers) {
+    historySeq++;
+    var item = document.createElement('div');
+    item.className = 'history-line';
+    item.id = 'subtitle-h' + historySeq;
+    var span = document.createElement('span');
+    span.className = 'history-text';
+    span.id = item.id + '-text';
+    item.appendChild(span);
+    $('subtitle-history').appendChild(item);
+    historyDim[span.id] = 1;
+    styleHistoryText(span);
+    setLineText(span.id, text, false, Math.round(fontBase * 0.8), speakers);
+    fitBox(span);
+    return item;
+  }
+
+  // Satır geçmişten çıkar: en üstten düşen solarak (fade), aynı cümle yüzünden silinen hemen.
+  function dropHistory(item, fade) {
+    var id = item.firstChild && item.firstChild.id;
+    if (id) delete historyDim[id];
+    if (!fade) {
+      if (item.parentNode) item.parentNode.removeChild(item);
+      return;
+    }
+    item.leaving = true;
+    item.className = 'history-line leaving';
+    setTimeout(function () { if (item.parentNode) item.parentNode.removeChild(item); }, HISTORY_SLIDE_MS);
+  }
+
+  function clearHistory() {
+    var list = $('subtitle-history');
+    while (list.firstChild) list.removeChild(list.firstChild);
+    historyDim = {};
+  }
+
+  // Eskiler kademeli soluk: en yeni 1, en eski 0,55 (bilgisayardaki SubtitleStack.historyOpacity ile aynı).
+  function historyOpacity(age) {
+    var steps = Math.max(1, historyMax - 1);
+    return 1 - (1 - HISTORY_MIN_OPACITY) * Math.min(Math.max(0, age), steps) / steps;
+  }
+
+  // Soluklaştırma: koyu zeminde kutu opak kalır, yazının rengi zemine doğru karışır (dimmedColor); öbür zeminlerde satırın
+  // tamamı saydamlaşır.
+  function paintHistory() {
+    var items = historyItems();
+    for (var i = 0; i < items.length; i++) {
+      var span = items[i].firstChild;
+      var factor = historyOpacity(items.length - i);
+      historyDim[span.id] = factor;
+      items[i].style.opacity = solidBackground ? '' : String(factor);
+      span.style.color = dimmedColor(span.id, textColorValue);
+      var spans = span.getElementsByTagName('span');
+      for (var j = 0; j < spans.length; j++) {
+        if (spans[j].baseColor) spans[j].style.color = dimmedColor(span.id, spans[j].baseColor);
+      }
+    }
+  }
+
+  // Geçmiş satırının yazı boyu, kalınlığı ve zemini önceki satırlarınkiyle aynı (applyStyle).
+  function styleHistoryText(span) {
+    var prev = $('subtitle-prev-text');
+    span.style.fontSize = prev.style.fontSize;
+    span.style.fontWeight = prev.style.fontWeight;
+    span.style.background = prev.style.background;
+  }
+
+  function slideHistory(before, moved, currentTop) {
+    var children = $('subtitle-history').childNodes;
+    var shifted = [];
+    for (var i = 0; i < children.length; i++) {
+      var item = children[i];
+      if (item.nodeType !== 1) continue;
+      var from = item === moved ? currentTop : before[item.id];
+      if (from === undefined || from === null) continue;
+      var delta = from - pageRect(item.getBoundingClientRect()).top;
+      if (Math.abs(delta) < 1) continue;
+      setTransform(item, 'none', 'translateY(' + Math.round(delta) + 'px)');
+      shifted.push(item);
+    }
+    if (!shifted.length) return;
+    // Başlangıç yeri çizilsin, sonra geçişle yerine kaysın.
+    void $('subtitle-history').offsetHeight;
+    for (var j = 0; j < shifted.length; j++) {
+      setTransform(shifted[j], 'transform ' + HISTORY_SLIDE_MS + 'ms ease-out, opacity ' + HISTORY_SLIDE_MS + 'ms linear', 'translateY(0)');
+    }
+    // Geçiş bitince satır içi kayma bırakılır (geçişi hiç çalıştırmayan tarayıcıda da satır yerinde kalır).
+    setTimeout(function () {
+      for (var k = 0; k < shifted.length; k++) setTransform(shifted[k], '', '');
+    }, HISTORY_SLIDE_MS + 50);
+  }
+
+  function setTransform(el, transition, transform) {
+    el.style.webkitTransition = transition === 'none' ? 'none' : transition.replace(/transform/g, '-webkit-transform');
+    el.style.transition = transition;
+    el.style.webkitTransform = transform;
+    el.style.transform = transform;
   }
 
   // Yazının ekrandaki gerçek yeri ve görünürlüğü (tanı için).
@@ -1362,6 +1542,7 @@
     $('subtitle').className = 'hidden';
     $('subtitle-cover').className = 'hidden';
     hidePrevious();
+    clearHistory();
     // Altyazıdan kaçmak için kayan görev/ekran yazısı kutusu altyazı kalkınca kendi yerine döner. Eskiden kayık kalıyordu:
     // görevin Türkçesi bir sonraki altyazıya dek yerinden oynamış duruyor, altındaki İngilizce görev açıkta kalıyordu
     // (GTA 6, "Search near the turbine").
@@ -1372,6 +1553,8 @@
   function onClear() {
     diag.clears++;
     renderDiag();
+    // Geçmiş: oyundaki satırın kalkması çeviriyi kaldırmaz (görev paneli dışında); yığın sessizlik süresi dolunca solar.
+    if (historyOn && !shownParagraphs && $('subtitle').className !== 'hidden') return;
     var left = holdUntil - Date.now();
     if (left <= 0 || $('subtitle').className === 'hidden') return hideSubtitle('clear');
     clearTimeout(hideTimer);
@@ -2906,6 +3089,9 @@
     var el = $('subtitle');
     if (!el || el.className === 'hidden') return rects;
     var ids = ['subtitle-text', 'subtitle-prev-text', 'subtitle-prev2-text', 'subtitle-cover'];
+    // Geçmişteki satırlar da altyazı yığınının parçasıdır (görev kutuları onlardan da kaçar).
+    var past = historyOn && $('subtitle-history').style.display !== 'none' ? historyItems() : [];
+    for (var h = 0; h < past.length; h++) ids.push(past[h].firstChild.id);
     for (var i = 0; i < ids.length; i++) {
       var part = $(ids[i]);
       if (!part || (ids[i] === 'subtitle-cover' && part.className === 'hidden')) continue;
@@ -3335,7 +3521,7 @@
   // yapılır (opak zeminde opaklıkla aynı sonuç). Koyu değilse ya da renk "#RRGGBB" değilse renk olduğu gibi kalır;
   // o zaman soluklaştırmayı style.css'teki opaklık yapar.
   function dimmedColor(id, color) {
-    var factor = PREVIOUS_DIM[id];
+    var factor = PREVIOUS_DIM[id] || historyDim[id];
     var rgb = hexRgb(color);
     if (!solidBackground || !factor || !rgb) return color;
     var mixed = [];
@@ -3408,6 +3594,13 @@
     stackPrevious = typeof style.stackPrevious === 'boolean' ? style.stackPrevious : true;
     save('stackPrevious', stackPrevious ? '1' : '0');
     if (!stackPrevious) hidePrevious();
+    // "Geçmiş" (0.9.134): alanı göndermeyen eski bilgisayarda kapalı; satır sayısı 3–8, sessizlik süresi sn (0 = hiç solmaz).
+    var wasHistory = historyOn;
+    historyOn = style.history === true;
+    historyMax = typeof style.historyLines === 'number' ? Math.max(3, Math.min(8, Math.round(style.historyLines))) : 5;
+    historyFadeMs = typeof style.historyFade === 'number' && style.historyFade > 0 ? Math.min(600, Math.max(5, style.historyFade)) * 1000
+      : style.historyFade === 0 ? 0 : 20000;
+    if (wasHistory && !historyOn) clearHistory();
     if (typeof style.bold === 'boolean') {
       $('subtitle-text').style.fontWeight = style.bold ? '700' : '400';
       $('subtitle-prev-text').style.fontWeight = style.bold ? '700' : '400';
@@ -3420,6 +3613,13 @@
       $('subtitle-text').style.color = textColor;
     }
     paintPreviousColors();
+    // Geçmişteki satırlar da yeni boy, kalınlık, zemin ve renkle; fazlası düşer.
+    var kept = historyItems();
+    for (var h = 0; h < kept.length; h++) {
+      styleHistoryText(kept[h].firstChild);
+      if (h < kept.length - (historyMax - 1)) dropHistory(kept[h], false);
+    }
+    paintHistory();
     // Ekrandaki yazı yeni ayarlarla yeniden bölünür: yazı boyu, kalınlık, yerleşim ve bant bölmeyi değiştirir.
     var shown = rawText('subtitle-text');
     if ($('subtitle-text').rawText !== undefined && shown) setLineText('subtitle-text', shown, !!shownParagraphs, fontBase, $('subtitle-text').speakers);

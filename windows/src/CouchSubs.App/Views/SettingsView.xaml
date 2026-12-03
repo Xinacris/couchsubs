@@ -213,7 +213,8 @@
                     <!-- Altyazıyı göster: TV · Bu Bilgisayar · İkisi de · Yalnız Yayın (OBS). Bilgisayar ekranı penceresinin
                          seçenekleri aşağıdaki Altyazı Penceresi kartında. -->
                     <local:SubtitleOutputCard x:Name="OutputCard" Detailed="True" />
-                    <!-- Görünüm: önizleme, yazı boyutu, zemin rengi ve koyuluğu, yazı rengi, kalın yazı; karakter adı (AppearanceEditor). -->
+                    <!-- Görünüm: önizleme, yazı boyutu, zemin rengi ve koyuluğu, yazı rengi, kalın yazı; karakter adı; önceki satırlar
+                         (AppearanceEditor). -->
                     <ContentControl x:Name="AppearanceHost" Focusable="False" />
                     <c:SpacedStack Gap="l">
                         <!-- Türkçenin yeri (TV ve OBS): Örtsün / Üstünde / Altında / Sabit; Sabit'te yükseklik. -->
@@ -878,7 +879,8 @@
                                              Checked="OnXboxLegacyFrameRate" Unchecked="OnXboxLegacyFrameRate" Divider="False" />
                             </c:SpacedStack>
                         </c:Card>
-                        <!-- Altyazı ve TV: zemin bandı, önceki satırlar, Android TV görüntü modu, geçiş animasyonları, erişim anahtarı. -->
+                        <!-- Altyazı ve TV: zemin bandı, Android TV görüntü modu, geçiş animasyonları, erişim anahtarı. Önceki satırlar
+                             Ayarlar › Altyazı'daki "Önceki Satırlar" kartında (AppearanceEditor). -->
                         <c:Card Title="{t:T 'Subtitles'}">
                             <c:SpacedStack>
                                 <c:Unit Title="{t:T 'Background area'}"
@@ -888,9 +890,6 @@
                                         <ComboBoxItem Content="{t:T 'Full-width band'}" Tag="Band" />
                                     </ComboBox>
                                 </c:Unit>
-                                <c:SwitchRow x:Name="StackPrevious" Content="{t:T 'Keep previous lines above in fast dialogue'}"
-                                             Description="{t:T 'When off, each new line replaces the previous one.'}"
-                                             Checked="OnStackPrevious" Unchecked="OnStackPrevious" />
                                 <!-- Yalnız Android TV: bazı TV'lerde (ör. TCL) uygulama içindeki PS5 görüntüsü siyah kalıyor. -->
                                 <c:Unit x:Name="DisplayModePanel" Title="{t:T 'Picture mode'}" Visibility="Collapsed"
                                         Hint="{t:T 'Automatic uses Overlay whenever the TV app allows it: the TV shows the PS5 on its own HDMI input and the subtitles appear on top. On some TVs the picture stays black inside the CouchSubs TV app. To show the PS5 inside the CouchSubs TV app instead, choose Inside the app; the TV app then never switches to Overlay by itself: if no picture arrives, it reopens the HDMI input and lists the inputs, and you can choose Overlay there. With Overlay the TV also keeps its picture mode, Game mode and HDR. The TV app from Google Play has no Overlay mode: there Automatic stays inside the app, and the TV says so on screen if Overlay is chosen.'}">

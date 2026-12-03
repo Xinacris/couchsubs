@@ -188,4 +188,116 @@ public class SubtitleStackTests
         Assert.True(SubtitleStack.SameLine("Kapıyı a", "Kapıyı aç!"));
         Assert.False(SubtitleStack.SameLine("No!", "Not now!"));
     }
+
+    // Geçmiş (sohbet geçmişi gibi; Mac SubtitleStackTests ile aynı testler)
+
+    private static SubtitleStack HistoryStack(int lines = 5, double fade = 20) =>
+        new() { History = true, HistoryLines = lines, HistoryFade = fade };
+
+    /// <summary>Yeni satır gelince eskiler yukarı kayar, en yenisi en altta; en çok HistoryLines satır, en eskisi düşer. Satır
+    /// geçmişe geçerken kimliğini korur (görünüm onu yerinden yukarı kaydırır).</summary>
+    [Fact]
+    public void HistoryKeepsLastLinesOldestOnTop()
+    {
+        var stack = HistoryStack(lines: 3);
+        stack.Show("Bir", 2000, false, 0);
+        var first = stack.Lines(0)[0].Id;
+        stack.Show("İki", 2000, false, 5);
+        stack.Show("Üç", 2000, false, 10);
+        Assert.Equal(["Bir", "İki", "Üç"], Texts(stack, 10));
+        Assert.Equal([SubtitleStack.Role.History, SubtitleStack.Role.History, SubtitleStack.Role.Current], stack.Lines(10).Select(l => l.Role));
+        Assert.Equal(first, stack.Lines(10)[0].Id);
+        stack.Show("Dört", 2000, false, 12);
+        Assert.Equal(["İki", "Üç", "Dört"], Texts(stack, 12));
+    }
+
+    /// <summary>Eskiler kademeli solar: en yeni 1, en eski 0,55.</summary>
+    [Fact]
+    public void HistoryOpacitySteps()
+    {
+        var stack = HistoryStack(lines: 5);
+        string[] texts = ["A satırı", "B satırı", "C satırı", "D satırı", "E satırı"];
+        for (var i = 0; i < texts.Length; i++) stack.Show(texts[i], 2000, false, i);
+        var dims = stack.Lines(4).Select(l => l.Dim).ToList();
+        Assert.Equal(5, dims.Count);
+        Assert.Equal(0.55, dims[0], 3);
+        Assert.Equal(1, dims[^1], 3);
+        Assert.Equal(dims.Order(), dims);
+        Assert.Equal(0.8875, SubtitleStack.HistoryOpacity(1, 5), 3);
+        Assert.Equal(0.55, SubtitleStack.HistoryOpacity(9, 3), 3);
+    }
+
+    /// <summary>"Temizle" geçmişi kaldırmaz; süre dolunca hepsi birlikte solar, sonra kalkar.</summary>
+    [Fact]
+    public void HistoryIgnoresClearAndFadesAfterQuietTime()
+    {
+        var stack = HistoryStack(lines: 5, fade: 20);
+        stack.Show("Bir", 2000, false, 0);
+        stack.Show("İki", 2000, false, 3);
+        stack.Clear(6);
+        Assert.Equal(["Bir", "İki"], Texts(stack, 10));
+        Assert.Equal([false, false], stack.Lines(22.9).Select(l => l.Fading));
+        Assert.Equal(23, stack.NextChange(10));
+        Assert.Equal([true, true], stack.Lines(23.5).Select(l => l.Fading));
+        Assert.True(stack.IsEmpty(24));
+    }
+
+    /// <summary>"Hiç solmasın": satırlar yeni satır gelene dek kalır; değişecek an yoktur.</summary>
+    [Fact]
+    public void HistoryNeverFades()
+    {
+        var stack = HistoryStack(fade: 0);
+        stack.Show("Bir", 2000, false, 0);
+        Assert.Equal(["Bir"], Texts(stack, 3600));
+        Assert.Null(stack.NextChange(1));
+        stack.Hide();
+        Assert.True(stack.IsEmpty(1));
+    }
+
+    /// <summary>Aynı cümlenin yeni okunuşu (ya da replaces) yerine geçer, kaymaz; geçmişte olan satır ikinci kez durmaz.</summary>
+    [Fact]
+    public void HistoryDoesNotRepeatTheSameLine()
+    {
+        var stack = HistoryStack();
+        stack.Show("Kapı", 2000, false, 0);
+        var id = stack.Lines(0)[0].Id;
+        stack.Show("Kapı daha fazla dayanmaz.", 2000, false, 0.5);
+        Assert.Equal(["Kapı daha fazla dayanmaz."], Texts(stack, 0.5));
+        Assert.Equal(id, stack.Lines(0.5)[0].Id);
+        stack.Show("Kaç!", 2000, false, 1);
+        stack.Show("Kaçç", 2000, false, 1.2, replaces: true);
+        Assert.Equal(["Kapı daha fazla dayanmaz.", "Kaçç"], Texts(stack, 1.2));
+        stack.Show("Lucia: Ne?", 2000, false, 2);
+        stack.Show("Kapı daha fazla dayanmaz.", 2000, false, 3);
+        Assert.Equal(["Kaçç", "Lucia: Ne?", "Kapı daha fazla dayanmaz."], Texts(stack, 3));
+    }
+
+    /// <summary>Görev paneli geçmişe girmez, görünürken tek başınadır; sonraki satırda geçmiş yine görünür.</summary>
+    [Fact]
+    public void HistoryParagraphsShowAlone()
+    {
+        var stack = HistoryStack();
+        stack.Show("Bir", 2000, false, 0);
+        stack.Show("GÖREV\nKasayı bul", 4000, true, 1);
+        Assert.Equal(["GÖREV\nKasayı bul"], Texts(stack, 1));
+        stack.Show("İki", 2000, false, 2);
+        Assert.Equal(["Bir", "İki"], Texts(stack, 2));
+    }
+
+    /// <summary>Geçmiş kapanınca eski satırlar hemen gider; satır sayısı küçülünce fazlası düşer; ayarlar görünümden alınır.</summary>
+    [Fact]
+    public void HistorySettingsFromStyle()
+    {
+        var stack = HistoryStack(lines: 5);
+        string[] texts = ["A satırı", "B satırı", "C satırı", "D satırı"];
+        for (var i = 0; i < texts.Length; i++) stack.Show(texts[i], 2000, false, i);
+        stack.HistoryLines = 3;
+        Assert.Equal(["B satırı", "C satırı", "D satırı"], Texts(stack, 3));
+        var style = new SubtitleStyle { History = false };
+        stack.Configure(style);
+        Assert.Equal(["D satırı"], Texts(stack, 3));
+        stack.Configure(style with { History = true, HistoryLines = 99, HistoryFade = 0 });
+        Assert.Equal(8, stack.HistoryLines);
+        Assert.Equal(0, stack.HistoryFade);
+    }
 }

@@ -44,8 +44,8 @@ public sealed partial class SubtitleOverlayWindow : Window
     private readonly DispatcherTimer timer = new();
     private readonly StackPanel linesPanel = new() { VerticalAlignment = VerticalAlignment.Bottom };
     private readonly DesktopRegionsPanel regionsPanel;
-    /// <summary>Görünen satırların kutuları; solan satırın animasyonu yeniden çizimde baştan başlamasın.</summary>
-    private readonly Dictionary<int, Border> boxes = [];
+    /// <summary>Görünen satırların kutuları (solma ve "Geçmiş"teki kayma animasyonlarıyla).</summary>
+    private readonly SubtitleLinesView lineBoxes;
     /// <summary>
     /// Son altyazının metni, oyundaki yeri ve yazı boyu çarpanı: "Yazı kadar" zeminde o satırın kutusu oyunun altyazısını
     /// örter. Yeri gelmeyen satır son bilinen yeri kullanır; "Örtsün"de yazı boyu kararlıdır (<see cref="CoverFontScale"/>).
@@ -93,6 +93,7 @@ public sealed partial class SubtitleOverlayWindow : Window
         topmost = new TopmostKeeper(this);
 
         var root = new Grid();
+        lineBoxes = new SubtitleLinesView(linesPanel, MakeBox);
         regionsPanel = new DesktopRegionsPanel(linesPanel, 8 * Scale);
         root.Children.Add(adjustLayer);
         root.Children.Add(new Border { Padding = new Thickness(24 * Scale, 0, 24 * Scale, 8 * Scale), Child = linesPanel });
@@ -146,6 +147,18 @@ public sealed partial class SubtitleOverlayWindow : Window
         };
     }
 
+    /// <summary>
+    /// Yalnız ekran görüntüsü aracı (ScreenRenderer): satırlar art arda (birer saniye arayla) gelmiş gibi yığına girer ve
+    /// bir kez çizilir; pencere gösterilmez, içeriği alınır.
+    /// </summary>
+    internal void ShowForRender(IReadOnlyList<string> texts)
+    {
+        stack.Configure(controller.Settings.Style);
+        var start = Now - texts.Count;
+        for (var i = 0; i < texts.Count; i++) stack.Show(texts[i], 4000, false, start + i);
+        Refresh();
+    }
+
     public void Detach()
     {
         controller.OverlayEvent -= OnEvent;
@@ -165,7 +178,11 @@ public sealed partial class SubtitleOverlayWindow : Window
         Guard("ayar değişikliği", () =>
         {
             // Yazı boyu, rengi ya da zemini değişmiş olabilir; kutular yeniden kurulur.
-            if (e.PropertyName == nameof(AppController.Settings)) boxes.Clear();
+            if (e.PropertyName == nameof(AppController.Settings))
+            {
+                lineBoxes.Reset();
+                stack.Configure(controller.Settings.Style);
+            }
             if (e.PropertyName == nameof(AppController.OverlayAdjusting)) AdjustingChanged();
             ApplyClickThrough();
             FitHeight();
@@ -175,7 +192,8 @@ public sealed partial class SubtitleOverlayWindow : Window
 
     private void OnEvent(SubtitleEvent e) => Guard("altyazı", () =>
     {
-        stack.StackPrevious = controller.Settings.Style.StackPrevious;
+        // Önceki satırlar: hızlı konuşmada / Geçmiş (satır sayısı, solma süresi).
+        stack.Configure(controller.Settings.Style);
         switch (e.Kind)
         {
             case SubtitleEventKind.Subtitle:
@@ -312,22 +330,7 @@ public sealed partial class SubtitleOverlayWindow : Window
             chiakiFullscreen.Refresh(controller.Settings.RemotePlayApp);
         else chiakiFullscreen.Restore();
 
-        linesPanel.Children.Clear();
-        foreach (var id in boxes.Keys.Except(lines.Select(l => l.Id)).ToList()) boxes.Remove(id);
-        foreach (var line in lines)
-        {
-            if (!boxes.TryGetValue(line.Id, out var box))
-            {
-                box = MakeBox(line);
-                boxes[line.Id] = box;
-            }
-            if (line.Fading && box.Tag is not "fading")
-            {
-                box.Tag = "fading";
-                box.BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromSeconds(SubtitleStack.PreviousFade)));
-            }
-            linesPanel.Children.Add(box);
-        }
+        lineBoxes.Show(lines, stack.History);
 
         // Sohbet panelinin kartsız balonları saydam pencerede alanın telefon tarafındaki kenarında alt alta, yazısı altyazı
         // boyundan (en az ScreenPhoneCard.StackedMinFont; Mac ile aynı).
@@ -409,7 +412,11 @@ public sealed partial class SubtitleOverlayWindow : Window
             Padding = padding,
             Margin = new Thickness(band ? -24 * scale : 0, 14 * scale, band ? -24 * scale : 0, 0),
             HorizontalAlignment = band ? HorizontalAlignment.Stretch : HorizontalAlignment.Center,
-            Opacity = line.Role switch { SubtitleStack.Role.Current => 1, SubtitleStack.Role.Previous => 0.6, _ => 0.45 },
+            // "Geçmiş"te eski satırlar kademeli solar (en yeni 1, en eski 0,55; SubtitleStack.HistoryOpacity).
+            Opacity = line.Role switch
+            {
+                SubtitleStack.Role.Current => 1, SubtitleStack.Role.Previous => 0.6, SubtitleStack.Role.History => line.Dim, _ => 0.45,
+            },
             Child = content,
         };
     }
@@ -542,7 +549,7 @@ public sealed partial class SubtitleOverlayWindow : Window
     }
 
     /// <summary>Yazı boyundan hesaplanan yükseklik (oran 1).</summary>
-    private double BaseHeight => OverlayPlacement.Height(controller.Settings.Style.FontSize, Scale);
+    private double BaseHeight => OverlayPlacement.Height(controller.Settings.Style, Scale);
 
     /// <summary>Kullanıcının üst ya da alt kenardan verdiği yükseklik oranı.</summary>
     private double heightScale = 1;

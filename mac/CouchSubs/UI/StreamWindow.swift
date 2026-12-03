@@ -141,9 +141,12 @@ struct StreamWindowView: View {
                 VStack(spacing: 14 * scale) {
                     // "Ekranı çevir" çevirileri aşağıda kendi yerlerinde: yığındaki düz listeleri gösterilmez.
                     ForEach(Self.lines(model.overlayLines, without: model.overlayScreenItems.isEmpty ? nil : model.overlayScreenText)) {
-                        line(line: $0, scale: scale)
+                        line(line: $0, scale: scale).transition(.opacity)
                     }
                 }
+                // "Geçmiş": eskiler yumuşakça yukarı kayar (saydam pencereyle aynı).
+                .animation(SubtitleOverlayView.historyAnimation(model.settings),
+                           value: SubtitleOverlayView.historyIds(model.overlayLines, model.settings))
                 .background(GeometryReader { lines in
                     Color.clear.preference(key: SubtitleFrameKey.self,
                                            value: model.overlayLines.isEmpty ? nil : lines.frame(in: .named("stream")))
@@ -213,6 +216,7 @@ struct StreamWindowView: View {
         case .current: 1
         case .previous: 0.6
         case .older: 0.45
+        case .history: line.dim
         }
         let weight: Font.Weight = style.bold ? .bold : .semibold
         let alignment: TextAlignment = line.paragraphs ? .leading : .center
@@ -238,7 +242,7 @@ struct StreamWindowView: View {
             .padding(.horizontal, horizontal)
             .background(SubtitleOverlayView.boxColor(style).opacity(alpha), in: RoundedRectangle(cornerRadius: corner))
             .opacity(shown)
-            .animation(.linear(duration: SubtitleStack.previousFade), value: line.fading)
+            .animation(.linear(duration: SubtitleStack.fadeDuration(history: model.settings.style.history)), value: line.fading)
     }
 }
 

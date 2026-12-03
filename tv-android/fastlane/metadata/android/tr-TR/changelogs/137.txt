@@ -1,0 +1,1 @@
+0.9.134: "Geçmiş" seçeneğiyle son altyazı satırları sohbet gibi alt alta kalır (Ayarlar › Altyazı › Önceki Satırlar).

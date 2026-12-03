@@ -40,6 +40,11 @@ data class LiveStatus(
     val current: String = "",
     /** Telefon ekranında güncelin üstünde soluk duran önceki altyazı (yoksa boş). */
     val previous: String = "",
+    /**
+     * Telefon ekranındaki satır yığını (TV, Mac ve iPhone SubtitleStack ile aynı kurallar): "Geçmiş" seçiliyken ekran
+     * satırları buradan çizer (bkz. [phoneEvent]); Kapalı ve Hızlı konuşmada [current] ve [previous] kullanılır.
+     */
+    val stack: com.couchsubs.mobile.core.SubtitleStack = com.couchsubs.mobile.core.SubtitleStack(),
     /** Telefon ekranındaki ek alan çevirileri (görev, telefon, bildirim). */
     val regions: List<com.couchsubs.mobile.core.SubtitleEvent.Region> = emptyList(),
     /** "Ekranı çevir" sonuçları (telefon ekranında yazının kendi yerinde); yoksa boş. */
@@ -108,10 +113,21 @@ data class LiveStatus(
     fun withStreaming(streaming: Boolean): LiveStatus =
         if (streaming) copy(streaming = true) else copy(streaming = false, framesSince = null, subtitleOffTip = false)
 
-    fun phoneEvent(event: com.couchsubs.mobile.core.SubtitleEvent): LiveStatus = when (event) {
+    /**
+     * [style]: ayarlardaki görünüm (önceki satırlar seçimi ve Geçmiş'in satır sayısı ile süresi yığına buradan geçer); null
+     * ise yığının son ayarı kalır. [now]: yığının saati (sn, [com.couchsubs.mobile.ui.PhoneSubtitleActivity.clock]).
+     */
+    fun phoneEvent(event: com.couchsubs.mobile.core.SubtitleEvent, style: com.couchsubs.mobile.core.SubtitleStyle? = null,
+                   now: Double = 0.0): LiveStatus = when (event) {
         is com.couchsubs.mobile.core.SubtitleEvent.Subtitle ->
-            copy(current = event.text, previous = if (event.replaces || current.isEmpty()) previous else current)
-        com.couchsubs.mobile.core.SubtitleEvent.Cleared -> copy(current = "", previous = "")
+            copy(current = event.text, previous = if (event.replaces || current.isEmpty()) previous else current,
+                stack = stack.copy().apply {
+                    style?.let(::configure)
+                    show(event.text, event.durationMs, replaces = event.replaces, now = now)
+                })
+        // "Geçmiş"te "temizle" geçmişi kaldırmaz (SubtitleStack.clear); süre dolunca solar.
+        com.couchsubs.mobile.core.SubtitleEvent.Cleared ->
+            copy(current = "", previous = "", stack = stack.copy().apply { style?.let(::configure); clear(now) })
         // Ek alanın çevirisi telefon ekranında da kendi yerinde küçük kutuda görünür (boş metin kutuyu kaldırır).
         is com.couchsubs.mobile.core.SubtitleEvent.Region ->
             copy(regions = regions.filter { it.id != event.id } + listOfNotNull(event.takeIf { it.text.isNotEmpty() }))

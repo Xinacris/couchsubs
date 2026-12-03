@@ -300,7 +300,22 @@ body.solid-bg #subtitle-prev, body.solid-bg #subtitle-prev2 { opacity: 1; }
 body.solid-bg #subtitle-prev.fading, body.solid-bg #subtitle-prev2.fading { opacity: 0; }
 #subtitle-prev.hidden, #subtitle-prev2.hidden { display: none; }
 
-#subtitle-prev-text, #subtitle-prev2-text {
+/* "Geçmiş" (app.js pushHistory): eski satırlar en yeni satırın üstünde, eskiden yeniye; kademeli soluk (opaklık ya da koyu
+   zeminde yazı rengi, app.js paintHistory). Yeni satır gelince yukarı kayarlar (FLIP, satır içi transform), en üstten
+   düşen solarak çıkar; sessizlik süresi dolunca bütün yığın 1 sn'de solar. */
+#subtitle-history .history-line {
+  margin-bottom: 14px;
+  -webkit-transition: opacity 0.28s linear;
+  transition: opacity 0.28s linear;
+}
+#subtitle-history .history-line.leaving { opacity: 0 !important; }
+#subtitle.history-fading #subtitle-text, #subtitle.history-fading .history-line {
+  opacity: 0 !important;
+  -webkit-transition: opacity 1s linear;
+  transition: opacity 1s linear;
+}
+
+#subtitle-prev-text, #subtitle-prev2-text, #subtitle-history .history-text {
   display: inline-block;
   padding: 0.24em 0.5em;
   border-radius: 0.33em;
@@ -336,7 +351,7 @@ body.solid-bg #subtitle-prev.fading, body.solid-bg #subtitle-prev2.fading { opac
 
 /* Konuşma altyazısı hiçbir zaman dar yazı tipinde ve yatayda sıkışık değil (TV uygulaması 0.9.103; #1224, #1255, #1259).
    Genişlik açıkça olağan istenir: ekran yazısının dar ailesi Android TV'de aynı sayfadaki altyazıya geçiyordu. */
-#subtitle-text, #subtitle-prev-text, #subtitle-prev2-text {
+#subtitle-text, #subtitle-prev-text, #subtitle-prev2-text, #subtitle-history .history-text {
   font-stretch: normal;
   -webkit-transform: none;
   transform: none;
@@ -345,7 +360,7 @@ body.solid-bg #subtitle-prev.fading, body.solid-bg #subtitle-prev2.fading { opac
 
 /* Zemin %50'den saydamsa (app.js applyStyle) yazının çevresine 1 px'lik sert siyah kontur eklenir: tek yumuşak gölge
    açık sahnede (kar, gökyüzü) beyaz yazıyı seçtirmiyor. */
-body.thin-bg #subtitle-text, body.thin-bg #subtitle-prev-text, body.thin-bg #subtitle-prev2-text {
+body.thin-bg #subtitle-text, body.thin-bg #subtitle-prev-text, body.thin-bg #subtitle-prev2-text, body.thin-bg #subtitle-history .history-text {
   text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 4px #000, 0 2px 4px #000;
 }
 
@@ -353,7 +368,7 @@ body.thin-bg #subtitle-text, body.thin-bg #subtitle-prev-text, body.thin-bg #sub
 /* Tam genişlik bant (bilgisayardaki "Arka plan alanı"): zemin ekranın iki kenarına uzanır, oyundaki İngilizce yazı
    yan yana taşsa da görünmez. Eski sürümler bu sınıfı hiç kurmaz. */
 body.band #subtitle { left: 0 !important; right: 0 !important; }
-body.band #subtitle-text, body.band #subtitle-prev-text, body.band #subtitle-prev2-text {
+body.band #subtitle-text, body.band #subtitle-prev-text, body.band #subtitle-prev2-text, body.band #subtitle-history .history-text {
   display: block;
   box-sizing: border-box;
   border-radius: 0;
@@ -365,7 +380,7 @@ body.band #subtitle-cover { border-radius: 0; }
    kutuları GTA 6'nın kendi altyazı zemini gibi düz, sivri köşeli dikdörtgen. Oyunun kendi şeklini taklit eden çizimler
    değişmez: GTA 6 telefonunun balonları ve paneli (.phone, .bubble, .phone-panel) ve oyundan ölçülen köşe (satır içi
    border-radius, placeTwin) olduğu gibi kalır. */
-body.square #subtitle-text, body.square #subtitle-prev-text, body.square #subtitle-prev2-text,
+body.square #subtitle-text, body.square #subtitle-prev-text, body.square #subtitle-prev2-text, body.square #subtitle-history .history-text,
 body.square #subtitle-cover,
 body.square #screen .item:not(.bubble), body.square #regions .region-blocks .item:not(.phone),
 body.square #regions .region { border-radius: 0; }

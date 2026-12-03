@@ -143,6 +143,46 @@ public sealed class SettingsFileTests : IDisposable
         Assert.Empty(Directory.GetFiles(folder, "settings.bozuk-*.json"));
     }
 
+    /// <summary>
+    /// Önceki satırlar › Geçmiş: eski dosyada History/HistoryLines/HistoryFade yoksa kapalı, 5 satır, 20 sn; öbür görünüm
+    /// ayarları (StackPrevious, yazı boyu) korunur; kaydedilip geri okunur; bozuk değer yalnız o alanı sıfırlar, aralık dışı
+    /// değer sınırlanır.
+    /// </summary>
+    [Fact]
+    public void HistoryMigratesSavesAndSurvivesBadValues()
+    {
+        var json = JsonNode.Parse(JsonSerializer.Serialize(Custom() with { Style = new SubtitleStyle(FontSize: 58, StackPrevious: false) }))!.AsObject();
+        foreach (var key in new[] { "History", "HistoryLines", "HistoryFade" }) json["Style"]!.AsObject().Remove(key);
+        File.WriteAllText(Path, json.ToJsonString());
+        var loaded = Store().Load();
+        Assert.False(loaded.Style.History);
+        Assert.Equal(5, loaded.Style.HistoryLines);
+        Assert.Equal(20, loaded.Style.HistoryFade);
+        Assert.False(loaded.Style.StackPrevious);
+        Assert.Equal(58, loaded.Style.FontSize);
+        Assert.Equal(PreviousLinesChoice.Off, loaded.PreviousLinesChoiceOf());
+        Assert.Equal("de", loaded.TargetLanguage);
+
+        var history = loaded.WithPreviousLinesChoice(PreviousLinesChoice.History);
+        Store().Save(history with { Style = history.Style with { HistoryLines = 7, HistoryFade = 0 } });
+        Assert.Contains("\"History\":true", File.ReadAllText(Path));
+        loaded = Store().Load();
+        Assert.Equal(PreviousLinesChoice.History, loaded.PreviousLinesChoiceOf());
+        Assert.Equal(7, loaded.Style.HistoryLines);
+        Assert.Equal(0, loaded.Style.HistoryFade);
+
+        json = JsonNode.Parse(File.ReadAllText(Path))!.AsObject();
+        json["Style"]!["History"] = "x";
+        json["Style"]!["HistoryLines"] = 40;
+        File.WriteAllText(Path, json.ToJsonString());
+        loaded = Store().Load();
+        Assert.False(loaded.Style.History);
+        Assert.Equal(8, loaded.Style.HistoryLines);
+        Assert.Equal(58, loaded.Style.FontSize);
+        Assert.Equal("de", loaded.TargetLanguage);
+        Assert.Empty(Directory.GetFiles(folder, "settings.bozuk-*.json"));
+    }
+
     [Fact]
     public void WrongTypeAndNullValuesOnlyResetThoseFields()
     {

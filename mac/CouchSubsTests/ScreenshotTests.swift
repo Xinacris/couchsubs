@@ -272,6 +272,66 @@ final class ScreenshotTests: XCTestCase {
         windows.forEach { $0.close() }
     }
 
+    /// "Geçmiş" altyazı modu: Ayarlar › Altyazı (Önceki Satırlar kartı; Geçmiş seçili) ve Gelişmiş, koyu ve açık temada; oyun
+    /// karesinin üstünde altyazı penceresi (Geçmiş'te beş satır, Hızlı konuşmada üç satır) ve yayın penceresi.
+    /// `COUCHSUBS_GECMIS` (klasör) verilince çalışır; `COUCHSUBS_GECMIS_MODE` fast|history (varsayılan history).
+    func testCaptureHistoryMode() async throws {
+        guard let path = ProcessInfo.processInfo.environment["COUCHSUBS_GECMIS"] else { throw XCTSkip("COUCHSUBS_GECMIS verilmedi") }
+        let folder = URL(fileURLWithPath: path, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let history = ProcessInfo.processInfo.environment["COUCHSUBS_GECMIS_MODE"] != "fast"
+        let main = try await mainModel()
+        main.isRunning = false
+        main.settings.settingsLayoutNoticeSeen = true
+        main.settings.output = .computer
+        main.settings.speakerColors = true
+        main.settings.style.nameOnly = true
+        main.settings.style.stackPrevious = true
+        main.settings.style.history = history
+        for (theme, dark) in [("koyu", true), ("acik", false)] {
+            for (name, group) in [("altyazi", SettingsGroup.subtitles), ("gelismis", .advanced)] {
+                main.showHistory = false
+                main.openSettings(group)
+                let window = show(AnyView(RootView().environmentObject(main)), size: CGSize(width: DS.size("windowWidth"), height: 2600),
+                                  offset: 0, dark: dark, unconstrained: true)
+                try await Task.sleep(for: .seconds(1.5))
+                try capture(window).write(to: folder.appendingPathComponent("mac-ayarlar-\(name)-\(theme).png"))
+                window.close()
+            }
+        }
+        // Oyun karesi (GTA 6) ve üstünde altyazı penceresi; satırlar TV'deki yığının aynısı.
+        let frameURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("testdata/frames/gta6-08-jason.jpg")
+        let frame = try XCTUnwrap(NSImage(contentsOf: frameURL))
+        let sample = ["Jason: Tamam. Gidelim.", "Lucia: Yakınımda kal. Bunu birlikte yapacağız.", "Cal: Bir sürü silah sesi duyuyorum!",
+                      "Jason: Arabaya bin, hemen!", "Lucia: Polis geliyor, sağdan dön."]
+        var stack = SubtitleStack()
+        stack.configure(main.settings.style)
+        // Hızlı konuşmada: satırlar yarım saniye arayla (en çok üç); Geçmiş'te birkaç saniye arayla (beş).
+        for (index, text) in sample.enumerated() { stack.show(text, durationMs: 4000, now: Double(index) * (history ? 3 : 0.5)) }
+        main.overlayLines = stack.lines(at: Double(sample.count - 1) * (history ? 3 : 0.5))
+        let size = CGSize(width: 1280, height: 720)
+        let geometry = OverlayGeometry()
+        geometry.scale = size.height / 1080
+        geometry.screen = size
+        let actions = OverlayActions(move: {}, resize: { _ in }, resizeHeight: { _ in }, endMove: {})
+        let scene = ZStack(alignment: .bottom) {
+            Image(nsImage: frame).resizable().aspectRatio(contentMode: .fill).frame(width: size.width, height: size.height).clipped()
+            SubtitleOverlayView(geometry: geometry, actions: actions)
+                .environmentObject(main)
+                .frame(width: size.width * 0.7, height: size.height * 0.62)
+                .padding(.bottom, size.height * 0.075)
+        }
+        .frame(width: size.width, height: size.height)
+        let mode = history ? "gecmis" : "hizli"
+        let window = show(AnyView(scene), size: size, offset: 40, dark: true)
+        try await Task.sleep(for: .seconds(1))
+        try capture(window).write(to: folder.appendingPathComponent("mac-pencere-\(mode).png"))
+        window.close()
+        main.overlayLines = []
+        windows.forEach { $0.close() }
+    }
+
     /// Ayarlar › Okuma › Ekran Yazıları (#1662): Görev ve İpuçları seçiliyken "Tuş ipuçlarını da çevir" açık ve kapalı
     /// (eski "yalnız görev" ayarı), koyu ve açık temada. `COUCHSUBS_TUS_IPUCU` (klasör) verilince çalışır; dosyalar
     /// `mac-tus-ipucu-<acik|kapali>-<tema>.png`.

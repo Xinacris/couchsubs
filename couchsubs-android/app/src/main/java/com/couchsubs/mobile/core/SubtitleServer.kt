@@ -62,6 +62,16 @@ data class SubtitleStyle(
     val displayMode: TvDisplayMode = TvDisplayMode.AUTO,
     /** Hızlı konuşmada önceki satır(lar) yeni satırın üstünde kısa süre soluk kalsın mı; kapalıysa yeni satır eskisinin yerine geçer. */
     val stackPrevious: Boolean = true,
+    /**
+     * "Geçmiş" (sohbet geçmişi gibi, Ayarlar › Altyazı › Önceki Satırlar): son [historyLines] satır alt alta kalır, en yenisi
+     * en altta; yeni satır gelince eskiler yukarı kayar. Varsayılan kapalı. Açıkken [stackPrevious]'ın yerine geçer. TV'ye
+     * `history`; tanımayan eski TV uygulaması `stackPrevious`'a göre davranır (Geçmiş seçilince o da açılır).
+     */
+    val history: Boolean = false,
+    /** Geçmişte ekranda kalan en çok satır (en yeni dahil), 3–8; varsayılan 5. TV'ye `historyLines`. */
+    val historyLines: Int = DEFAULT_HISTORY_LINES,
+    /** Yeni satır gelmezse geçmişin solmaya başladığı süre (sn); 0 = hiç solmasın. Varsayılan 20. TV'ye `historyFade`. */
+    val historyFade: Int = DEFAULT_HISTORY_FADE,
     /** Zeminin rengi ("#RRGGBB"); koyuluğu [background]. TV'ye `backgroundColor`; eski TV uygulaması siyah çizer. */
     val backgroundColor: String = DEFAULT_BACKGROUND_COLOR,
     /** Yazının rengi ("#RRGGBB"); null ise [textColor] (beyaz/sarı). TV'ye `textHex`. */
@@ -79,6 +89,17 @@ data class SubtitleStyle(
 ) {
     companion object {
         const val DEFAULT_BACKGROUND_COLOR = "#101014"
+        const val DEFAULT_HISTORY_LINES = 5
+        val HISTORY_LINE_RANGE = 3..8
+        const val DEFAULT_HISTORY_FADE = 20
+        /** Ayarlarda seçilebilen solma süreleri (sn); 0 = hiç solmasın. */
+        val HISTORY_FADE_CHOICES = listOf(10, 20, 40, 0)
+
+        /** Satır sayısı 3–8 aralığına çekilir. */
+        fun clampedHistoryLines(value: Int): Int = value.coerceIn(HISTORY_LINE_RANGE)
+
+        /** Solma süresi: 0 (hiç) ya da 5–600 sn. */
+        fun clampedHistoryFade(value: Int): Int = if (value <= 0) 0 else value.coerceIn(5, 600)
 
         /** Geçerli "#RRGGBB" ise büyük harfle; değilse null (Mac SubtitleStyle.hex ile aynı). */
         fun hex(value: String?): String? =
@@ -496,6 +517,10 @@ class SubtitleServer(
                     TvDisplayMode.AUTO -> "inApp"
                 },
                 "fontSize" to style.fontSize,
+                // Geçmiş ayarları (TV uygulaması 0.9.134 tanır; eski TV stackPrevious'a göre davranır).
+                "history" to style.history,
+                "historyFade" to SubtitleStyle.clampedHistoryFade(style.historyFade),
+                "historyLines" to SubtitleStyle.clampedHistoryLines(style.historyLines),
                 "placement" to style.placement.name.lowercase(Locale.ROOT),
                 "setApart" to setApart,
                 "stackPrevious" to style.stackPrevious,

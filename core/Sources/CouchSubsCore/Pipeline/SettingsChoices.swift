@@ -48,6 +48,18 @@ public enum GamePacksChoice: String, CaseIterable, Sendable {
     case off, on, packOnly
 }
 
+/// "Önceki satırlar" (Ayarlar › Altyazı): Kapalı · Hızlı konuşmada · Geçmiş. İki görünüm alanının yerini alır:
+/// `style.stackPrevious` ve `style.history`. Geçmiş'in satır sayısı (`historyLines`) ve solma süresi (`historyFade`) ayrı
+/// alanlardır, seçim onlara dokunmaz.
+public enum PreviousLinesChoice: String, CaseIterable, Sendable {
+    /// Yeni satır eskisinin yerine geçer.
+    case off
+    /// Hızlı konuşmada önceki bir iki satır kısa süre üstte kalır (eski "Hızlı konuşmada önceki satırları üstte göster").
+    case fast
+    /// Sohbet geçmişi gibi: son satırlar alt alta kalır, yeni satır gelince eskiler yukarı kayar.
+    case history
+}
+
 /// Çeviri hızı: Hızlı (kötü okunan satır beklenmez), Dengeli (önerilen bekleme süreleri), Doğru (cümle tamamlanana dek daha
 /// uzun beklenir). Gelişmiş'teki iki bekleme kaydırıcısının (`misreadWaitMs`, `partialWaitMs`) hazır değerleridir; onlar
 /// elle başka değere çekilince hiçbiri seçili değildir ("Özel", `of` nil döner). Windows: TranslationPace (Shell),
@@ -190,6 +202,17 @@ extension UserSettings {
                 gamePacks = true
                 packOnlySubtitles = true
             }
+        }
+    }
+
+    /// Önceki satırlar seçimi. Okuma: history → Geçmiş; stackPrevious → Hızlı konuşmada; değilse Kapalı. Yazma: Geçmiş
+    /// `history` ile birlikte `stackPrevious`'ı da açar (geçmişi tanımayan eski TV uygulaması hızlı konuşmada önceki satırları
+    /// gösterir); Hızlı konuşmada ve Kapalı geçmişi kapatır. Satır sayısı ve solma süresi korunur.
+    public var previousLinesChoice: PreviousLinesChoice {
+        get { style.history ? .history : style.stackPrevious ? .fast : .off }
+        set {
+            style.history = newValue == .history
+            style.stackPrevious = newValue != .off
         }
     }
 

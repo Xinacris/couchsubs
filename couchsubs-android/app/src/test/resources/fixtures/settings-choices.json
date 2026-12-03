@@ -112,6 +112,33 @@
       { "name": "kapalıdan yalnız pakete", "from": { "gamePacks": false }, "choice": "packOnly", "expect": { "gamePacks": true, "packOnlySubtitles": true } }
     ]
   },
+  "previousLines": {
+    "_": "Önceki satırlar (Ayarlar › Altyazı): off · fast (hızlı konuşmada, eski stackPrevious) · history (Geçmiş, sohbet geçmişi gibi). Alanlar görünümdedir: stackPrevious, history, historyLines (3–8, varsayılan 5), historyFade (sn, 0 = hiç solmasın, varsayılan 20). Geçmiş yazılınca stackPrevious da açılır (geçmişi tanımayan eski TV hızlı konuşmada önceki satırları gösterir). Satır sayısı ve solma süresine seçim dokunmaz.",
+    "read": [
+      { "name": "varsayılan (eski kayıt dahil): hızlı konuşmada", "fields": {}, "choice": "fast" },
+      { "name": "önceki satırlar kapalı", "fields": { "stackPrevious": false }, "choice": "off" },
+      { "name": "geçmiş açık", "fields": { "history": true, "stackPrevious": true }, "choice": "history" },
+      { "name": "geçmiş açık, stackPrevious kapalı da geçmiş", "fields": { "history": true, "stackPrevious": false }, "choice": "history" },
+      { "name": "geçmiş kapalı, satır sayısı ve süre seçimi etkilemez", "fields": { "history": false, "historyLines": 8, "historyFade": 0 }, "choice": "fast" }
+    ],
+    "write": [
+      { "name": "hızlıdan geçmişe: varsayılan 5 satır, 20 sn", "from": {},
+        "choice": "history",
+        "expect": { "history": true, "stackPrevious": true, "historyLines": 5, "historyFade": 20 } },
+      { "name": "kapalıdan geçmişe: stackPrevious da açılır", "from": { "stackPrevious": false },
+        "choice": "history",
+        "expect": { "history": true, "stackPrevious": true } },
+      { "name": "geçmişten hızlıya: satır sayısı ve süre korunur", "from": { "history": true, "historyLines": 7, "historyFade": 0 },
+        "choice": "fast",
+        "expect": { "history": false, "stackPrevious": true, "historyLines": 7, "historyFade": 0 } },
+      { "name": "geçmişten kapalıya", "from": { "history": true },
+        "choice": "off",
+        "expect": { "history": false, "stackPrevious": false } },
+      { "name": "kapalıdan hızlıya", "from": { "stackPrevious": false },
+        "choice": "fast",
+        "expect": { "history": false, "stackPrevious": true } }
+    ]
+  },
   "pace": {
     "read": [
       { "name": "varsayılan: dengeli", "fields": {}, "choice": "balanced" },
@@ -166,7 +193,7 @@
     "fields": { "autoScreenText": true, "gameAreaPresets": false, "screenTextPhone": true, "autoReadGamePhone": true, "screenTextMission": false,
                 "screenTextHelp": true, "screenTextMenus": false, "screenTextOther": true, "phoneMessagesPanel": false, "gamePacks": true,
                 "packOnlySubtitles": true, "misreadWaitMs": 650, "partialWaitMs": 250, "speakerColors": true, "nameColorMode": "text",
-                "fastSubtitleDetection": true, "setTextApart": false, "screenTextBeside": true },
-    "choices": { "screenText": "custom", "gamePhone": "bubbles", "gamePacks": "packOnly", "pace": "custom", "nameColor": "speaker" }
+                "fastSubtitleDetection": true, "setTextApart": false, "screenTextBeside": true, "stackPrevious": false },
+    "choices": { "screenText": "custom", "gamePhone": "bubbles", "gamePacks": "packOnly", "pace": "custom", "nameColor": "speaker", "previousLines": "off" }
   }
 }

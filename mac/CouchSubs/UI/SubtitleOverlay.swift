@@ -26,6 +26,8 @@ final class SubtitleOverlayController {
         let ignoresMouse: Bool
         let adjusting: Bool
         let fontSize: Int
+        /// "Geçmiş"te ekranda kalan satır sayısı (kapalıysa 0): pencere boyu buna göre.
+        let historyLines: Int
     }
 
     /// Eski sürümlerin macOS pencere kaydı; yeni kayıt yoksa bir kez okunur.
@@ -56,7 +58,8 @@ final class SubtitleOverlayController {
         let visible = model.overlayVisible
         let ignoresMouse = model.overlayIgnoresMouse
         let fontSize = model.settings.style.fontSize
-        let state = Shown(visible: visible, ignoresMouse: ignoresMouse, adjusting: model.overlayAdjusting, fontSize: fontSize)
+        let state = Shown(visible: visible, ignoresMouse: ignoresMouse, adjusting: model.overlayAdjusting, fontSize: fontSize,
+                          historyLines: model.settings.style.history ? model.settings.style.historyLines : 0)
         guard state != shown else { return }
         let wasAdjusting = shown?.adjusting ?? false
         shown = state
@@ -170,7 +173,13 @@ final class SubtitleOverlayController {
     /// Yazı boyundan hesaplanan yükseklik (oran 1), pencerenin bulunduğu ekrana göre.
     private func baseHeight(_ panel: NSPanel, fontSize: Int) -> CGFloat {
         let scale = ((panel.screen ?? NSScreen.main)?.frame.height ?? 1080) / 1080
-        return (CGFloat(fontSize) * scale * 8.1 + 140 * scale).rounded()
+        let lines = (CGFloat(fontSize) * scale * 8.1 + 140 * scale).rounded()
+        // "Geçmiş": seçilen satır sayısına da yeter (en yeni satır tam boy, eskiler %80; kutu dolgusu ve aralığıyla, her satır
+        // tek satırlık sayılır). Hiçbir zaman üç satırlıktan kısa değil (Windows OverlayPlacement.Height ile aynı).
+        guard let style = model?.settings.style, style.history else { return lines }
+        let font = CGFloat(fontSize) * scale
+        let older = CGFloat(style.historyLines - 1) * (font * 0.8 * 1.3 + 26 * scale)
+        return max(lines, (older + font * 1.3 + 66 * scale).rounded())
     }
 
     /// Üst ya da alt kenardan boy: karşı kenar yerinde kalır; oran kaydedilir, yazı boyu değişince korunur.
@@ -355,9 +364,11 @@ struct SubtitleOverlayView: View {
                     line(SubtitleStack.Line(id: 0, text: String(localized: "Subtitles appear here."), role: .current,
                                             paragraphs: false, fading: false))
                 }
-                ForEach(lines) { line($0) }
+                ForEach(lines) { line($0).transition(.opacity) }
             }
             .animation(.easeOut(duration: 0.25), value: model.overlayPhoneItems.isEmpty || model.drawsPhoneInPlace || model.drawsOverGameWindow)
+            // "Geçmiş": yeni satır gelince eskiler (kimliklerini koruyarak) yumuşakça yukarı kayar, en üstteki solarak çıkar.
+            .animation(Self.historyAnimation(model.settings), value: Self.historyIds(lines, model.settings))
             .padding(.horizontal, model.settings.style.backgroundShape == .band ? 0 : 24 * scale)
             .padding(.bottom, 8 * scale)
         }
@@ -465,6 +476,7 @@ struct SubtitleOverlayView: View {
         case .current: 1
         case .previous: 0.6
         case .older: 0.45
+        case .history: line.dim
         }
         // Derleyici uzun zincirde tür çıkarımında takılmasın diye değerler önce hesaplanır (CI'daki Xcode).
         let weight: Font.Weight = style.bold ? .bold : .semibold
@@ -490,7 +502,7 @@ struct SubtitleOverlayView: View {
             .frame(maxWidth: band ? .infinity : nil)
             .background(Self.boxColor(style).opacity(alpha), in: RoundedRectangle(cornerRadius: corner))
             .opacity(shown)
-            .animation(.linear(duration: SubtitleStack.previousFade), value: line.fading)
+            .animation(.linear(duration: SubtitleStack.fadeDuration(history: model.settings.style.history)), value: line.fading)
             .contentShape(Rectangle())
             .gesture(moveGesture)
     }
@@ -539,6 +551,16 @@ struct SubtitleOverlayView: View {
             .frame(maxWidth: .infinity, alignment: alignment)
             .contentShape(Rectangle())
             .gesture(moveGesture)
+    }
+
+    /// "Geçmiş"te satırların kayma animasyonu: geçiş animasyonları kapalıysa yalnız kısa solma (kayma anında olur).
+    static func historyAnimation(_ settings: UserSettings) -> Animation {
+        settings.transitionAnimations ? .easeOut(duration: SubtitleStack.historySlide) : .linear(duration: 0.15)
+    }
+
+    /// Animasyonu tetikleyen değer: yalnız "Geçmiş"te satır kimlikleri (öbür modlarda satırlar eskisi gibi anında değişir).
+    static func historyIds(_ lines: [SubtitleStack.Line], _ settings: UserSettings) -> [Int] {
+        settings.style.history ? lines.map(\.id) : []
     }
 
     /// Altyazı yazısı. Konuşana göre renk açıksa "Mattia: …" satırı (bölünmüş devamıyla) o konuşanın renginde

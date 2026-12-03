@@ -263,4 +263,16 @@ public class OverlayPlacementTests
         Assert.Equal(OverlayPlacement.Height(46, 1), OverlayPlacement.Height(-5, 1));
         Assert.True(OverlayPlacement.Height(36, 0.5) > 0);
     }
+
+    /// <summary>"Geçmiş"te pencere seçilen satır sayısına yetecek kadar uzar; kapalıyken ve az satırda eskisi gibi.</summary>
+    [Fact]
+    public void HistoryHeightFitsChosenLines()
+    {
+        var style = new CouchSubs.Core.SubtitleStyle();
+        Assert.Equal(OverlayPlacement.Height(46, 1), OverlayPlacement.Height(style, 1));
+        Assert.Equal(OverlayPlacement.Height(46, 1), OverlayPlacement.Height(style with { History = true, HistoryLines = 3 }, 1));
+        var eight = OverlayPlacement.Height(style with { History = true, HistoryLines = 8 }, 1);
+        Assert.True(eight > OverlayPlacement.Height(46, 1));
+        Assert.True(OverlayPlacement.Height(style with { History = true, HistoryLines = 8 }, 2) > eight);
+    }
 }

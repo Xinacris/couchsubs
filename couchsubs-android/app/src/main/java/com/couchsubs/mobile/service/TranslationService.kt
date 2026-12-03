@@ -907,7 +907,11 @@ class TranslationService : Service() {
                 }
         }
         subtitleServer.onEvent = { event ->
-            LiveState.update { it.phoneEvent(event) }
+            // Görünüm olaydan önce okunur (update yeniden denenebilir); yığının saati telefon ekranınınkiyle aynı.
+            val style = if (event is com.couchsubs.mobile.core.SubtitleEvent.Subtitle || event == com.couchsubs.mobile.core.SubtitleEvent.Cleared)
+                settings.style else null
+            val now = com.couchsubs.mobile.ui.PhoneSubtitleActivity.clock()
+            LiveState.update { it.phoneEvent(event, style, now) }
         }
         // Çeviri sürerken Ayarlar'da yazı boyu ya da rengi değişirse TV hemen yeni görünüme geçer (iPhone ile aynı).
         styleListener = settings.onStyleChanged { server?.sendStyle(settings.style) }

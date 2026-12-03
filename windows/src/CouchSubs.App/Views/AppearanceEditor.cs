@@ -18,6 +18,9 @@ namespace CouchSubs.App.Views;
 /// (backgroundColor, textHex, nameColorMode, nameHex, characterColors; design/yeni-arayuz/METINLER.md, Mac ile aynı):
 /// 16–50 kaydırıcısı TV yazı boyuna (16–90) doğrusal eşlenir; koyuluk 45 / 75 / 100; "Zeminsiz" koyuluk 0; "Yazıyla
 /// Aynı" konuşan renklerini kapatır.
+///
+/// Altında "Önceki Satırlar" kartı (Mac, iPhone ve Android ile aynı metin ve seçimler): Kapalı · Hızlı Konuşmada · Geçmiş
+/// (SettingsChoices.PreviousLinesChoiceOf); Geçmiş seçiliyken Satır Sayısı (3–8) ve Sessizlikte Solsun (10 / 20 / 40 sn, Hiç).
 /// </summary>
 public sealed class AppearanceEditor : Grid
 {
@@ -58,6 +61,13 @@ public sealed class AppearanceEditor : Grid
     private readonly RadioButton[] nameModes = new RadioButton[4];
     private readonly SwitchRow bold = new();
     private readonly SwitchRow showName = new() { Divider = false };
+    /// <summary>Önceki satırlar: Kapalı · Hızlı Konuşmada · Geçmiş (PreviousLinesChoice sırasıyla).</summary>
+    private readonly RadioButton[] previousButtons = new RadioButton[3];
+    private readonly TextBlock previousHint = new() { TextWrapping = TextWrapping.Wrap };
+    /// <summary>Yalnız Geçmiş seçiliyken: satır sayısı ve solma süresi.</summary>
+    private readonly SpacedStack historyArea = new();
+    private readonly RadioButton[] historyLineButtons = new RadioButton[SubtitleStyle.MaxHistoryLines - SubtitleStyle.MinHistoryLines + 1];
+    private readonly RadioButton[] historyFadeButtons = new RadioButton[SubtitleStyle.HistoryFadeChoices.Count];
     private int background;
     private int text;
     private int nameMode = 1;
@@ -213,6 +223,7 @@ public sealed class AppearanceEditor : Grid
         var rightColumn = new SpacedStack { Gap = "l" };
         rightColumn.Children.Add(rightCard);
         rightColumn.Children.Add(nameCard);
+        rightColumn.Children.Add(PreviousLinesCard());
         SetColumn(rightColumn, 2);
         Children.Add(rightColumn);
 
@@ -258,8 +269,63 @@ public sealed class AppearanceEditor : Grid
             return found >= 0 ? found : (index + 1) % NameColors.Length;
         })];
         nameModes[nameMode].IsChecked = true;
+        previousButtons[(int)settings.PreviousLinesChoiceOf()].IsChecked = true;
+        historyLineButtons[style.HistoryLines - SubtitleStyle.MinHistoryLines].IsChecked = true;
+        // Listede olmayan süre (elle yazılmış kayıt) en yakın seçenekte gösterilir; "Hiç" yalnız 0'da.
+        var fades = SubtitleStyle.HistoryFadeChoices;
+        var fade = style.HistoryFade <= 0 ? fades.ToList().IndexOf(0)
+            : fades.Select((value, index) => (value, index)).Where(item => item.value > 0).MinBy(item => Math.Abs(item.value - style.HistoryFade)).index;
+        historyFadeButtons[fade].IsChecked = true;
+        ShowPreviousLines();
         bold.IsChecked = style.Bold;
         showName.IsChecked = settings.ShowSpeakerNames;
+    }
+
+    /// <summary>
+    /// "Önceki Satırlar" kartı: sekmeli seçim ve seçime göre tek satır açıklama; Geçmiş'te altında Satır Sayısı ve Sessizlikte
+    /// Solsun. Değişince yeni görünüm TV'ye, telefona, altyazı penceresine ve OBS'ye gider.
+    /// </summary>
+    private Card PreviousLinesCard()
+    {
+        var content = new SpacedStack();
+        var choice = new StackPanel();
+        choice.Children.Add(Segments(["Off", "Fast Dialogue", "History"], previousButtons, index =>
+        {
+            controller.Settings = controller.Settings.WithPreviousLinesChoice((PreviousLinesChoice)index);
+            ShowPreviousLines();
+            Preview();
+        }));
+        previousHint.SetResourceReference(StyleProperty, "HintText");
+        previousHint.Margin = Sp.T("0", "unitHint", "0", "0");
+        choice.Children.Add(previousHint);
+        content.Children.Add(choice);
+
+        var lineLabels = Enumerable.Range(SubtitleStyle.MinHistoryLines, historyLineButtons.Length)
+            .Select(count => count.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        historyArea.Children.Add(Unit("Number of Lines", Segments(lineLabels, historyLineButtons, index =>
+        {
+            Save(style => style with { HistoryLines = SubtitleStyle.MinHistoryLines + index });
+            Preview();
+        }), Hint("How many lines stay on screen, including the newest.", new Thickness(0))));
+        string[] fadeLabels = [.. SubtitleStyle.HistoryFadeChoices.Select(seconds => seconds == 0 ? "Never" : $"{seconds} s")];
+        historyArea.Children.Add(Unit("Fade After Silence", Segments(fadeLabels, historyFadeButtons, index =>
+            Save(style => style with { HistoryFade = SubtitleStyle.HistoryFadeChoices[index] })),
+            Hint("If no new line arrives for this long, the history slowly fades away.", new Thickness(0))));
+        content.Children.Add(historyArea);
+        return new Card { Title = Localizer.Current["Previous Lines"], Content = content, VerticalAlignment = VerticalAlignment.Top };
+    }
+
+    /// <summary>Seçime göre açıklama; satır sayısı ve solma süresi yalnız Geçmiş'te.</summary>
+    private void ShowPreviousLines()
+    {
+        var choice = (PreviousLinesChoice)Math.Max(0, Array.FindIndex(previousButtons, button => button.IsChecked == true));
+        previousHint.Text = Localizer.Current[choice switch
+        {
+            PreviousLinesChoice.Off => "Each new line replaces the previous one.",
+            PreviousLinesChoice.Fast => "In fast dialogue, earlier lines stay above the new one for a moment.",
+            _ => "Lines stay stacked like a chat; when a new line arrives, older ones slide up and fade.",
+        }];
+        historyArea.Visibility = choice == PreviousLinesChoice.History ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>Karakter adı › Adı Göster (konuşanın adı satırın başında; ad hiç çevrilmez).</summary>
@@ -368,6 +434,8 @@ public sealed class AppearanceEditor : Grid
         backgroundName.Text = l.Format("Selected: %@.", l[Backgrounds[background].Name]);
         textName.Text = l.Format("Selected: %@.", l[TextColors[text].Name]);
         previewLines.Children.Clear();
+        var history = previousButtons[(int)PreviousLinesChoice.History].IsChecked == true;
+        var historyLines = SubtitleStyle.MinHistoryLines + Math.Max(0, Array.FindIndex(historyLineButtons, b => b.IsChecked == true));
         for (var i = 0; i < Sample.Length; i++)
         {
             var nameColor = nameMode == 0 ? fg : nameMode == 1 ? NameColors[singleName].Value : NameColors[perCharacter[i % perCharacter.Length]].Value;
@@ -381,6 +449,8 @@ public sealed class AppearanceEditor : Grid
             {
                 Effect = bg is null ? null : new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 16, ShadowDepth = 5, Direction = 270, Opacity = 0.3, Color = Colors.Black },
                 Child = line, Padding = Sp.T("s", "titleBody", "s", "titleBody"), CornerRadius = new CornerRadius(square ? 0 : 10), Margin = Sp.T("0", "titleBody", "0", "0"), HorizontalAlignment = HorizontalAlignment.Center,
+                // Geçmiş: eski satırlar kademeli solar (en yeni 1, en eski 0,55; TV ve altyazı pencereleriyle aynı).
+                Opacity = history ? SubtitleStack.HistoryOpacity(Sample.Length - 1 - i, historyLines) : 1,
                 // Zemin TV'deki gibi (OverlayPlacement.BoxOpacity; Mac SubtitlePreviewBox aynı): "Örtsün"de en alttaki (en yeni)
                 // satır her koyulukta tam opak, önceki satırlar koyuluğun %83'ü. Eskiden hepsi koyulukla çiziliyordu.
                 Background = bg is { } color

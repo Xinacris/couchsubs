@@ -125,6 +125,18 @@ public static class ScreenRenderer
                     return page;
                 }, Width, Height, Path.Combine(folder, $"ayarlar-reading-tus-ipucu-{name}-{suffix}.png"));
             Save(() => Detach(new AboutWindow()), 460, 640, Path.Combine(folder, $"hakkinda-{suffix}.png"));
+            // Altyazı › Önceki Satırlar: Geçmiş seçili (satır sayısı ve solma süresi görünür). Kart sağ sütunun altında; sayfa
+            // uzun çizilir ki kart görüntüye girsin.
+            Save(() =>
+            {
+                var controller = Demo(OnboardingStep.Done);
+                controller.Settings = controller.Settings.WithPreviousLinesChoice(PreviousLinesChoice.History);
+                var page = new SettingsView(controller);
+                page.ShowPage(SettingsDestination.Subtitles);
+                return page;
+            }, Width, 3600, Path.Combine(folder, $"ayarlar-subtitles-gecmis-{suffix}.png"));
+            // Saydam altyazı penceresi Geçmiş modunda: beş satır, en yenisi altta tam boy, eskiler küçük ve kademeli soluk.
+            Save(() => HistoryOverlay(), 1600, 620, Path.Combine(folder, $"altyazi-gecmis-{suffix}.png"));
         }
         app.Shutdown();
     }
@@ -165,7 +177,28 @@ public static class ScreenRenderer
     ];
 
     /// <summary>Bir ekran görüntüsünde çizilen PNG sayısı (iki tema): sürekli tümleştirme en az bu sayıyı bekler.</summary>
-    public const int ExpectedCount = 98;
+    public const int ExpectedCount = 102;
+
+    /// <summary>"Geçmiş" örnek satırları (Mac, iPhone ve Android görüntüleriyle aynı), eskiden yeniye.</summary>
+    internal static readonly string[] HistorySample =
+    [
+        "Jason: Tamam. Gidelim.", "Lucia: Yakınımda kal. Bunu birlikte yapacağız.", "Cal: Bir sürü silah sesi duyuyorum!",
+        "Jason: Arabaya bin, hemen!", "Lucia: Polis geliyor, sağdan dön.",
+    ];
+
+    /// <summary>Saydam altyazı penceresinin içeriği Geçmiş modunda (5 satır), oyun sahnesi önizlemesinin üstünde.</summary>
+    private static FrameworkElement HistoryOverlay()
+    {
+        var controller = Demo(OnboardingStep.Done);
+        controller.Settings = controller.Settings.WithPreviousLinesChoice(PreviousLinesChoice.History);
+        var overlay = SubtitleOverlayWindow.Attach(controller);
+        overlay.ShowForRender(HistorySample);
+        var content = (FrameworkElement)overlay.Content;
+        overlay.Content = null;
+        overlay.Detach();
+        content.Width = double.NaN;
+        return AppearanceEditor.PerdeStage(content, null);
+    }
 
     /// <summary>Uygulama penceresi, istenen sekme (ve Ayarlar sayfası) açık.</summary>
     private static ShellWindow Shell(AppController controller, ShellTab tab, SettingsDestination? settingsPage = null)

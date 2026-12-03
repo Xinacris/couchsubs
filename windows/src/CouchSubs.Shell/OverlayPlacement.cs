@@ -35,6 +35,19 @@ public static class OverlayPlacement
     /// <summary>Pencere en çok üç satıra (ve satırların kaymasına) yetecek kadar yüksektir.</summary>
     public static double Height(int fontSize, double scale) => Math.Round(FontSize(fontSize) * scale * 8.1 + 140 * scale);
 
+    /// <summary>
+    /// Görünüme göre yükseklik: "Geçmiş"te seçilen satır sayısına da yeter (en yeni satır tam boy, eskiler %80 boy; kutu
+    /// dolgusu ve aralığıyla, her satır tek satırlık sayılır). Pencere hiçbir zaman üç satırlıktan kısa olmaz.
+    /// </summary>
+    public static double Height(CouchSubs.Core.SubtitleStyle style, double scale)
+    {
+        var lines = Height(style.FontSize, scale);
+        if (!style.History) return lines;
+        var font = FontSize(style.FontSize) * scale;
+        var older = (style.HistoryLines - 1) * (font * 0.8 * 1.3 + 26 * scale);
+        return Math.Max(lines, Math.Round(older + font * 1.3 + 34 * scale + 32 * scale));
+    }
+
     /// <summary>Yükseklik oranının sınırları: pencere en az bir satıra, en çok yazı boyunun üç katı yüksekliğe kadar.</summary>
     public const double SmallestHeightScale = 0.5;
     public const double LargestHeightScale = 3;

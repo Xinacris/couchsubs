@@ -36,7 +36,8 @@ public sealed class StreamWindow : Window
     private readonly Border linesHost;
     /// <summary>Düz zemin; telefon katmanı ve altyazı bunun üstünde.</summary>
     private readonly Grid root;
-    private readonly Dictionary<int, Border> boxes = [];
+    /// <summary>Görünen satırların kutuları (solma ve "Geçmiş"teki kayma animasyonlarıyla).</summary>
+    private readonly SubtitleLinesView lineBoxes;
     private double screenUntil;
     /// <summary>Stilli "Ekranı çevir" kutularının kalkacağı an; yoksa 0 (yeni altyazı onları kaldırmaz, TV'deki gibi).</summary>
     private double screenRegionUntil;
@@ -87,6 +88,7 @@ public sealed class StreamWindow : Window
         var layers = new Grid();
         // Pencere 16:9 oyun karesinin kendisi: telefon mesajları kendi balonlarının yerinde, altyazının altında (Mac
         // StreamWindow GamePhoneBlocks ile aynı); kenar payı yok.
+        lineBoxes = new SubtitleLinesView(linesPanel, MakeBox);
         var phoneLayer = new PhoneBlocksCanvas();
         regionsPanel = new DesktopRegionsPanel(linesPanel, phoneLayer: phoneLayer);
         layers.Children.Add(regionsPanel);
@@ -103,7 +105,7 @@ public sealed class StreamWindow : Window
         {
             linesHost.Padding = new Thickness(24 * Scale, 0, 24 * Scale, linesHost.ActualHeight * 0.07);
             regionsPanel.Margin = new Thickness(0, 16 * Scale, 0, 0);
-            boxes.Clear();
+            lineBoxes.Reset();
             Refresh();
         };
 
@@ -215,14 +217,16 @@ public sealed class StreamWindow : Window
         if (e.PropertyName == nameof(AppController.StreamBackground)) ApplyBackground();
         if (e.PropertyName != nameof(AppController.Settings)) return;
         // Yazı boyu, rengi ya da zemini değişmiş olabilir; kutular yeniden kurulur.
-        boxes.Clear();
+        lineBoxes.Reset();
+        stack.Configure(controller.Settings.Style);
         Refresh();
     }
 
     /// <summary>Saydam penceredekiyle aynı kurallar (bkz. <see cref="SubtitleOverlayWindow"/>).</summary>
     private void OnEvent(SubtitleEvent e)
     {
-        stack.StackPrevious = controller.Settings.Style.StackPrevious;
+        // Önceki satırlar: hızlı konuşmada / Geçmiş (satır sayısı, solma süresi).
+        stack.Configure(controller.Settings.Style);
         switch (e.Kind)
         {
             case SubtitleEventKind.Subtitle:
@@ -293,22 +297,7 @@ public sealed class StreamWindow : Window
             if (rest.Count > 0) listed[id] = (region.Text, region.Box, rest);
         }
         regionsPanel.ShowRegions(listed, MakeRegionBox);
-        linesPanel.Children.Clear();
-        foreach (var id in boxes.Keys.Except(lines.Select(l => l.Id)).ToList()) boxes.Remove(id);
-        foreach (var line in lines)
-        {
-            if (!boxes.TryGetValue(line.Id, out var box))
-            {
-                box = MakeBox(line);
-                boxes[line.Id] = box;
-            }
-            if (line.Fading && box.Tag is not "fading")
-            {
-                box.Tag = "fading";
-                box.BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromSeconds(SubtitleStack.PreviousFade)));
-            }
-            linesPanel.Children.Add(box);
-        }
+        lineBoxes.Show(lines, stack.History);
         linesPanel.UpdateLayout();
         Rect? subtitles = linesPanel.Children.Count > 0 && linesPanel.ActualHeight > 0
             ? linesPanel.TransformToAncestor(root).TransformBounds(new Rect(linesPanel.RenderSize))
@@ -334,7 +323,11 @@ public sealed class StreamWindow : Window
         var wrapped = line.Wrapped;
         var size = Math.Max(1, OverlayPlacement.FontSize(style.FontSize) * scale * (current ? 1 : 0.8) * wrapped.Scale);
         var boxed = StreamBackgrounds.BoxOpacity(style.Background) > 0;
-        var dim = line.Role switch { SubtitleStack.Role.Current => 1.0, SubtitleStack.Role.Previous => 0.6, _ => 0.45 };
+        // "Geçmiş"te eski satırlar kademeli solar (en yeni 1, en eski 0,55; SubtitleStack.HistoryOpacity).
+        var dim = line.Role switch
+        {
+            SubtitleStack.Role.Current => 1.0, SubtitleStack.Role.Previous => 0.6, SubtitleStack.Role.History => line.Dim, _ => 0.45,
+        };
         var color = SpeakerText.Rgb(style.TextRgb);
         if (boxed) color.A = (byte)Math.Round(dim * 255);
         var text = new TextBlock

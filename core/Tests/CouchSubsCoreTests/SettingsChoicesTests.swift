@@ -37,6 +37,10 @@ final class SettingsChoicesTests: XCTestCase {
             case "fastSubtitleDetection": settings.fastSubtitleDetection = value as! Bool
             case "setTextApart": settings.setTextApart = value as! Bool
             case "screenTextBeside": settings.screenTextBeside = value as! Bool
+            case "stackPrevious": settings.style.stackPrevious = value as! Bool
+            case "history": settings.style.history = value as! Bool
+            case "historyLines": settings.style.historyLines = value as! Int
+            case "historyFade": settings.style.historyFade = value as! Int
             default: XCTFail("bilinmeyen alan \(name)")
             }
         }
@@ -63,6 +67,10 @@ final class SettingsChoicesTests: XCTestCase {
         case "fastSubtitleDetection": settings.fastSubtitleDetection
         case "setTextApart": settings.setTextApart
         case "screenTextBeside": settings.screenTextBeside
+        case "stackPrevious": settings.style.stackPrevious
+        case "history": settings.style.history
+        case "historyLines": settings.style.historyLines
+        case "historyFade": settings.style.historyFade
         default: "?\(name)"
         }
     }
@@ -92,6 +100,7 @@ final class SettingsChoicesTests: XCTestCase {
         case "gamePhone": settings.gamePhoneChoice(inPlaceAvailable: inPlace).rawValue
         case "gamePacks": settings.gamePacksChoice.rawValue
         case "pace": settings.translationPace?.rawValue ?? "custom"
+        case "previousLines": settings.previousLinesChoice.rawValue
         default: settings.nameColorChoice.rawValue
         }
     }
@@ -103,11 +112,12 @@ final class SettingsChoicesTests: XCTestCase {
         case "gamePhone": settings.setGamePhoneChoice(GamePhoneChoice(rawValue: choice)!, inPlaceAvailable: inPlace)
         case "gamePacks": settings.gamePacksChoice = GamePacksChoice(rawValue: choice)!
         case "pace": settings.translationPace = TranslationPace(rawValue: choice)
+        case "previousLines": settings.previousLinesChoice = PreviousLinesChoice(rawValue: choice)!
         default: settings.nameColorChoice = NameColorMode(rawValue: choice)!
         }
     }
 
-    private let groups = ["screenText", "buttonPrompts", "gamePhone", "gamePacks", "pace", "nameColor"]
+    private let groups = ["screenText", "buttonPrompts", "gamePhone", "gamePacks", "pace", "nameColor", "previousLines"]
 
     /// Sözlük alanlarının sırası her kodlamada değişebilir; karşılaştırma sıralı anahtarlarla yapılır (CI'de aynı boyda
     /// ama farklı sırada iki kodlama testReadTable'ı düşürüyordu).
@@ -178,6 +188,14 @@ final class SettingsChoicesTests: XCTestCase {
             settings.nameColorChoice = mode
             XCTAssertEqual(settings.nameColorChoice, mode)
         }
+        for choice in PreviousLinesChoice.allCases {
+            for start in PreviousLinesChoice.allCases {
+                var settings = UserSettings()
+                settings.previousLinesChoice = start
+                settings.previousLinesChoice = choice
+                XCTAssertEqual(settings.previousLinesChoice, choice, "\(start) → \(choice)")
+            }
+        }
     }
 
     func testSections() throws {
@@ -211,7 +229,10 @@ final class SettingsChoicesTests: XCTestCase {
         let table = try fixture()["legacyFile"] as! [String: Any]
         var old = table["fields"] as! [String: Any]
         let mode = old.removeValue(forKey: "nameColorMode") as! String
-        old["style"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(SubtitleStyle(nameColorMode: NameColorMode(rawValue: mode)!)))
+        // Görünüm alanları (ad rengi, önceki satırlar) `style` içindedir.
+        let stack = old.removeValue(forKey: "stackPrevious") as? Bool ?? true
+        old["style"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(
+            SubtitleStyle(stackPrevious: stack, nameColorMode: NameColorMode(rawValue: mode)!)))
         let data = try JSONSerialization.data(withJSONObject: old, options: [.sortedKeys])
         let settings = try JSONDecoder().decode(UserSettings.self, from: data)
         for (group, choice) in table["choices"] as! [String: String] {
@@ -223,7 +244,7 @@ final class SettingsChoicesTests: XCTestCase {
             let after = try JSONSerialization.data(withJSONObject: [key: saved[key] as Any], options: [.sortedKeys])
             XCTAssertEqual(String(decoding: after, as: UTF8.self), String(decoding: before, as: UTF8.self), key)
         }
-        for computed in ["screenTextChoice", "gamePhoneChoice", "gamePacksChoice", "translationPace", "nameColorChoice"] {
+        for computed in ["screenTextChoice", "gamePhoneChoice", "gamePacksChoice", "translationPace", "nameColorChoice", "previousLinesChoice"] {
             XCTAssertNil(saved[computed], computed)
         }
     }

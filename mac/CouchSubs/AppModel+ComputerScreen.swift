@@ -62,7 +62,7 @@ extension AppModel {
             let covering = style.placement == .cover && style.backgroundShape != .band && !paragraphs
             overlayCover = (text: text, box: box ?? overlayCover?.box,
                             scale: covering ? overlayCoverFont.scale(for: text, fontSize: style.fontSize) : 1)
-            overlayStack.stackPrevious = settings.style.stackPrevious
+            overlayStack.configure(settings.style)
             overlayStack.show(text, durationMs: durationMs, paragraphs: paragraphs, replaces: replaces, now: now)
         // "Ekranı çevir": çeviriler satır satır gösterilir. Hemen ardından gelen "temizle" ("Ekran çevriliyor…" yazısı
         // için) onları kaldırmaz; yeniden basmak ya da yeni altyazı kaldırır.

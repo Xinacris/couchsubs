@@ -84,6 +84,14 @@ public struct SubtitleStyle: Codable, Equatable, Sendable {
     /// Hızlı konuşmada önceki satır(lar) yeni satırın üstünde kısa süre soluk kalsın mı; kapalıysa yeni satır eskisinin
     /// yerine geçer. TV uygulaması 0.9.16 ve sonrası tanır (Windows: SubtitleStyle.StackPrevious).
     public var stackPrevious: Bool
+    /// "Geçmiş" (sohbet geçmişi gibi, Ayarlar › Altyazı › Önceki Satırlar): son `historyLines` satır alt alta kalır, en yenisi
+    /// en altta; yeni satır gelince eskiler yukarı kayar. Varsayılan kapalı. Açıkken `stackPrevious`'ın yerine geçer. TV'ye
+    /// `history`; tanımayan eski TV uygulaması `stackPrevious`'a göre davranır (Geçmiş seçilince o da açılır).
+    public var history: Bool
+    /// Geçmişte ekranda kalan en çok satır (en yeni dahil), 3–8; varsayılan 5. TV'ye `historyLines`.
+    public var historyLines: Int
+    /// Yeni satır gelmezse geçmişin solmaya başladığı süre (sn); 0 = hiç solmasın. Varsayılan 20. TV'ye `historyFade`.
+    public var historyFade: Int
     /// Zeminin rengi ("#RRGGBB"); koyuluğu `background`. TV'ye `backgroundColor` olarak gider; eski TV uygulaması siyah çizer.
     public var backgroundColor: String
     /// Yazının rengi ("#RRGGBB"); nil ise `textColor` (beyaz/sarı). TV'ye `textHex` olarak gider, `textColor` da en yakın
@@ -106,6 +114,8 @@ public struct SubtitleStyle: Codable, Equatable, Sendable {
     public init(fontSize: Int = 46, bottomPercent: Int = 7, placement: SubtitlePlacement = .cover, background: Int = 90, backgroundShape: SubtitleBackgroundShape = .fit,
                 corners: SubtitleCorners = .round, bold: Bool = false,
                 textColor: SubtitleTextColor = .white, displayMode: TVDisplayMode = .auto, stackPrevious: Bool = true,
+                history: Bool = false, historyLines: Int = SubtitleStyle.defaultHistoryLines,
+                historyFade: Int = SubtitleStyle.defaultHistoryFade,
                 backgroundColor: String = SubtitleStyle.defaultBackgroundColor, textHex: String? = nil, nameColorMode: NameColorMode = .speaker,
                 nameHex: String? = nil, characterColors: [String: String] = [:], nameOnly: Bool = false, hdmiInput: Int? = nil) {
         self.fontSize = fontSize
@@ -118,6 +128,9 @@ public struct SubtitleStyle: Codable, Equatable, Sendable {
         self.textColor = textColor
         self.displayMode = displayMode
         self.stackPrevious = stackPrevious
+        self.history = history
+        self.historyLines = Self.clampedHistoryLines(historyLines)
+        self.historyFade = Self.clampedHistoryFade(historyFade)
         self.backgroundColor = backgroundColor
         self.textHex = textHex
         self.nameColorMode = nameColorMode
@@ -129,6 +142,7 @@ public struct SubtitleStyle: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case fontSize, bottomPercent, placement, background, backgroundShape, corners, bold, textColor, displayMode, stackPrevious
+        case history, historyLines, historyFade
         case backgroundColor, textHex, nameColorMode, nameHex, characterColors, nameOnly, hdmiInput
     }
 
@@ -147,6 +161,10 @@ public struct SubtitleStyle: Codable, Equatable, Sendable {
         textColor = (try? values.decodeIfPresent(SubtitleTextColor.self, forKey: .textColor)) ?? defaults.textColor
         displayMode = (try? values.decodeIfPresent(TVDisplayMode.self, forKey: .displayMode)) ?? defaults.displayMode
         stackPrevious = (try? values.decodeIfPresent(Bool.self, forKey: .stackPrevious)) ?? defaults.stackPrevious
+        // Eski kayıtta geçmiş alanları yok: kapalı, 5 satır, 20 sn (güncellemeden sonra görünüm değişmez).
+        history = (try? values.decodeIfPresent(Bool.self, forKey: .history)) ?? defaults.history
+        historyLines = Self.clampedHistoryLines((try? values.decodeIfPresent(Int.self, forKey: .historyLines)) ?? defaults.historyLines)
+        historyFade = Self.clampedHistoryFade((try? values.decodeIfPresent(Int.self, forKey: .historyFade)) ?? defaults.historyFade)
         backgroundColor = Self.hex((try? values.decodeIfPresent(String.self, forKey: .backgroundColor)) ?? nil) ?? defaults.backgroundColor
         textHex = Self.hex((try? values.decodeIfPresent(String.self, forKey: .textHex)) ?? nil)
         nameColorMode = (try? values.decodeIfPresent(NameColorMode.self, forKey: .nameColorMode)) ?? defaults.nameColorMode
@@ -155,6 +173,22 @@ public struct SubtitleStyle: Codable, Equatable, Sendable {
             .compactMapValues { Self.hex($0) } ?? [:]
         nameOnly = (try? values.decodeIfPresent(Bool.self, forKey: .nameOnly)) ?? defaults.nameOnly
         hdmiInput = ((try? values.decodeIfPresent(Int.self, forKey: .hdmiInput)) ?? nil).flatMap { (1...4).contains($0) ? $0 : nil }
+    }
+
+    public static let defaultHistoryLines = 5
+    public static let historyLineRange = 3...8
+    public static let defaultHistoryFade = 20
+    /// Ayarlarda seçilebilen solma süreleri (sn); 0 = hiç solmasın.
+    public static let historyFadeChoices = [10, 20, 40, 0]
+
+    /// Satır sayısı 3–8 aralığına çekilir.
+    public static func clampedHistoryLines(_ value: Int) -> Int {
+        min(historyLineRange.upperBound, max(historyLineRange.lowerBound, value))
+    }
+
+    /// Solma süresi: 0 (hiç) ya da 5–600 sn.
+    public static func clampedHistoryFade(_ value: Int) -> Int {
+        value <= 0 ? 0 : min(600, max(5, value))
     }
 
     /// Bizim çizdiğimiz kutunun köşe yarıçapı: "Köşeli"de 0, yoksa `radius`.
@@ -166,12 +200,18 @@ public struct SubtitleStyle: Codable, Equatable, Sendable {
         return value.uppercased()
     }
 
+    /// Geçmiş ayarları (TV uygulaması 0.9.134 tanır; eski TV `stackPrevious`'a göre davranır).
+    private var historyJSON: [String: Any] {
+        ["history": history, "historyLines": historyLines, "historyFade": historyFade]
+    }
+
     /// TV'ye giden `style` olayının gövdesi.
     var json: [String: Any] {
         ["fontSize": fontSize, "bottomPercent": bottomPercent, "placement": placement.rawValue,
          "background": max(0, min(100, background)), "backgroundShape": backgroundShape.rawValue, "corners": corners.rawValue, "bold": bold, "textColor": textColor.rawValue,
          "displayMode": displayMode.rawValue, "stackPrevious": stackPrevious,
          "backgroundColor": backgroundColor, "nameOnly": nameOnly, "wholeLine": nameColorMode == .line]
+            .merging(historyJSON) { $1 }
             .merging(textHex.map { ["textHex": $0] } ?? [:]) { $1 }
             .merging(hdmiInput.map { ["hdmiInput": $0] } ?? [:]) { $1 }
     }

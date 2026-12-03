@@ -1,0 +1,1 @@
+0.9.134: "History" keeps recent subtitle lines stacked like a chat (Settings › Subtitles › Previous Lines).

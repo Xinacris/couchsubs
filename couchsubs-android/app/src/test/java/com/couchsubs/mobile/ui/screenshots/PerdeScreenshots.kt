@@ -211,6 +211,54 @@ class PerdeScreenshots {
         }
     }
 
+    /**
+     * Telefondaki altyazı ekranı (PhoneSubtitleActivity, yatay telefon): hızlı konuşmada önceki satır üstte soluk. Etkinlik
+     * Robolectric'te açılır, LiveState'teki satırları çizer.
+     */
+    @Test fun altyaziEkrani() {
+        com.couchsubs.mobile.service.LiveState.update {
+            LiveStatus(running = true, streaming = true, current = "Lucia: Polis geliyor, sağdan dön.",
+                previous = "Jason: Arabaya bin, hemen!")
+        }
+        phoneSubtitle("altyazi-ekrani")
+    }
+
+    /** "Önceki Satırlar" kartı (Ayarlar › Altyazı), Geçmiş seçili: satır sayısı ve solma süresi görünür. */
+    @Test fun oncekiSatirlar() {
+        Services.settings.setPreviousLinesChoice(com.couchsubs.mobile.core.PreviousLinesChoice.HISTORY)
+        shoot("ayarlar-onceki-satirlar", PhoneTab.SETTINGS) {
+            com.couchsubs.mobile.ui.ScreenScaffold(top = { com.couchsubs.mobile.ui.TopBar("Altyazı", onBack = {}) }) {
+                com.couchsubs.mobile.ui.PreviousLinesTile()
+            }
+        }
+        tall("tam-subtitles-gecmis") { page(SettingsPageId.SUBTITLES) }
+    }
+
+    /** Geçmiş modunda telefon altyazı ekranı: beş satır alt alta, en yenisi en altta tam boy, eskiler küçük ve soluk. */
+    @Test fun altyaziEkraniGecmis() {
+        Services.settings.setPreviousLinesChoice(com.couchsubs.mobile.core.PreviousLinesChoice.HISTORY)
+        val style = Services.settings.style
+        val start = com.couchsubs.mobile.ui.PhoneSubtitleActivity.clock() - 12
+        com.couchsubs.mobile.service.LiveState.update {
+            listOf("Jason: Tamam. Gidelim.", "Lucia: Yakınımda kal. Bunu birlikte yapacağız.", "Cal: Bir sürü silah sesi duyuyorum!",
+                "Jason: Arabaya bin, hemen!", "Lucia: Polis geliyor, sağdan dön.").foldIndexed(
+                LiveStatus(running = true, streaming = true)) { index, status, text ->
+                status.phoneEvent(com.couchsubs.mobile.core.SubtitleEvent.Subtitle(text, 4000), style, start + index * 3)
+            }
+        }
+        phoneSubtitle("altyazi-ekrani-gecmis")
+    }
+
+    private fun phoneSubtitle(name: String) {
+        RuntimeEnvironment.setQualifiers("+tr-w844dp-h390dp-land-xxhdpi")
+        RuntimeEnvironment.setFontScale(1f)
+        val controller = org.robolectric.Robolectric.buildActivity(com.couchsubs.mobile.ui.PhoneSubtitleActivity::class.java).setup()
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        controller.get().window.decorView.captureRoboImage(File(out, "android-$name-telefon-koyu.png").path)
+        controller.pause().stop().destroy()
+        com.couchsubs.mobile.service.LiveState.update { LiveStatus() }
+    }
+
     @Test fun basari() = shoot("basari") {
         home()()
         SuccessOverlay("Eşleşti", "PS5-002")

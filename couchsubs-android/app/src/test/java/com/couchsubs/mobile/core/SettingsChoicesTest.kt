@@ -15,7 +15,7 @@ import org.junit.Test
  */
 class SettingsChoicesTest {
     private val fixture = JSONObject(Fixtures.text("settings-choices.json"))
-    private val groups = listOf("screenText", "buttonPrompts", "gamePhone", "gamePacks", "pace", "nameColor")
+    private val groups = listOf("screenText", "buttonPrompts", "gamePhone", "gamePacks", "pace", "nameColor", "previousLines")
 
     private fun mode(name: String) = NameColorMode.valueOf(name.uppercase())
 
@@ -38,6 +38,10 @@ class SettingsChoicesTest {
         "fastSubtitleDetection" -> f.copy(fastSubtitleDetection = v as Boolean)
         "setTextApart" -> f.copy(setTextApart = v as Boolean)
         "screenTextBeside" -> f.copy(screenTextBeside = v as Boolean)
+        "stackPrevious" -> f.copy(stackPrevious = v as Boolean)
+        "history" -> f.copy(history = v as Boolean)
+        "historyLines" -> f.copy(historyLines = v as Int)
+        "historyFade" -> f.copy(historyFade = v as Int)
         else -> error(name)
     }
 
@@ -65,6 +69,7 @@ class SettingsChoicesTest {
         "gamePhone" -> camel(SettingsChoices.gamePhone(f).name)
         "gamePacks" -> camel(SettingsChoices.gamePacks(f).name)
         "pace" -> SettingsChoices.pace(f)?.name?.lowercase() ?: "custom"
+        "previousLines" -> SettingsChoices.previousLines(f).name.lowercase()
         else -> SettingsChoices.nameColor(f).name.lowercase()
     }
 
@@ -74,6 +79,7 @@ class SettingsChoicesTest {
         "gamePhone" -> SettingsChoices.withGamePhone(f, GamePhoneChoice.entries.first { camel(it.name) == choice })
         "gamePacks" -> SettingsChoices.withGamePacks(f, GamePacksChoice.entries.first { camel(it.name) == choice })
         "pace" -> SettingsChoices.withPace(f, TranslationPace.entries.firstOrNull { it.name.lowercase() == choice })
+        "previousLines" -> SettingsChoices.withPreviousLines(f, PreviousLinesChoice.entries.first { it.name.lowercase() == choice })
         else -> SettingsChoices.withNameColor(f, mode(choice))
     }
 
@@ -117,6 +123,10 @@ class SettingsChoicesTest {
         for (choice in GamePacksChoice.entries) assertEquals(choice, SettingsChoices.gamePacks(SettingsChoices.withGamePacks(ChoiceFields(), choice)))
         for (pace in TranslationPace.entries) assertEquals(pace, SettingsChoices.pace(SettingsChoices.withPace(ChoiceFields(), pace)))
         for (mode in NameColorMode.entries) assertEquals(mode, SettingsChoices.nameColor(SettingsChoices.withNameColor(ChoiceFields(), mode)))
+        for (start in PreviousLinesChoice.entries) for (choice in PreviousLinesChoice.entries) {
+            val f = SettingsChoices.withPreviousLines(SettingsChoices.withPreviousLines(ChoiceFields(), start), choice)
+            assertEquals("$start → $choice", choice, SettingsChoices.previousLines(f))
+        }
     }
 
     @Test
@@ -155,5 +165,7 @@ class SettingsChoicesTest {
         assertTrue(after.changes(old).isEmpty())
         // Bir seçim yalnız kendi anahtarlarını yazar.
         assertEquals(setOf("packOnlySubtitles"), SettingsChoices.withGamePacks(old, GamePacksChoice.ON).changes(old).keys)
+        assertEquals(setOf("history", "stackPrevious"),
+            SettingsChoices.withPreviousLines(old, PreviousLinesChoice.HISTORY).changes(old).keys)
     }
 }

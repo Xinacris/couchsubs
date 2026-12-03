@@ -163,6 +163,64 @@ final class PerdeTests: XCTestCase {
         model.exitDemo()
     }
 
+    /// "Geçmiş" altyazı modu: Ayarlar › Altyazı (Önceki Satırlar) ve Gelişmiş, koyu ve açık temada, ve telefonun altyazı ekranı
+    /// (Geçmiş'te beş satır, Hızlı konuşmada üç satır). `COUCHSUBS_GECMIS` (klasör) verilince çalışır;
+    /// `COUCHSUBS_GECMIS_MODE` fast|history (varsayılan history). Dosyalar `iphone-...png`.
+    func testCaptureHistoryMode() async throws {
+        guard let path = ProcessInfo.processInfo.environment["COUCHSUBS_GECMIS"] else { throw XCTSkip("COUCHSUBS_GECMIS verilmedi") }
+        let folder = URL(fileURLWithPath: path, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let history = ProcessInfo.processInfo.environment["COUCHSUBS_GECMIS_MODE"] != "fast"
+        let store = EphemeralStore()
+        store.save(Data([1, 2, 3]), for: StoreKey.accountId)
+        store.save(RegisteredConsole(host: "192.168.1.103", name: "PS5-002", registKey: Data(), morning: Data()), for: StoreKey.console)
+        store.save(LGTV(name: "Salon TV", host: "192.168.1.50", brand: .lg), for: StoreKey.tv)
+        store.save("demo", for: StoreKey.tvKey)
+        store.save(true, for: StoreKey.setupComplete)
+        let defaults = scratchDefaults()
+        let model = PhoneModel(services: LivePhoneServices(), store: store, defaults: defaults)
+        let app = AppModel(analytics: SilentAnalytics(), packStore: nil, library: GamePackLibrary(bundled: nil, user: nil), defaults: defaults)
+        model.settings.output = .both
+        model.settings.speakerColors = true
+        model.settings.style.stackPrevious = true
+        model.settings.style.history = history
+        // Ayar kartı tek başına (uzun sayfa simülatör penceresinde çizilmiyor). Hızlı modda (önce) eski Gelişmiş › Altyazı
+        // kartındaki anahtar, Geçmiş'te yeni Altyazı › Önceki Satırlar kartı.
+        for (theme, scheme) in [("koyu", ColorScheme.dark), ("acik", .light)] {
+            let card = VStack(spacing: Mobile.Space.gap) {
+                if history {
+                    PreviousLinesTile()
+                } else {
+                    Tile(spacing: Mobile.Space.unit) {
+                        SectionTitle("Subtitles")
+                        SettingSwitch(title: "Keep previous lines above in fast dialogue",
+                                      subtitle: "When off, each new line replaces the previous one.",
+                                      isOn: .constant(true))
+                    }
+                }
+            }
+            .padding(Mobile.Space.screen)
+            .frame(width: 393)
+            .background(Color.dsBackground)
+            .environmentObject(model).environmentObject(app)
+            .environment(\.colorScheme, scheme)
+            let renderer = ImageRenderer(content: card)
+            renderer.scale = 3
+            let image = try XCTUnwrap(renderer.uiImage)
+            try XCTUnwrap(image.pngData()).write(to: folder.appendingPathComponent("iphone-ayarlar-\(history ? "onceki-satirlar" : "gelismis")-\(theme).png"))
+        }
+        let sample = ["Jason: Tamam. Gidelim.", "Lucia: Yakınımda kal. Bunu birlikte yapacağız.", "Cal: Bir sürü silah sesi duyuyorum!",
+                      "Jason: Arabaya bin, hemen!", "Lucia: Polis geliyor, sağdan dön."]
+        for text in sample { model.phoneReceive(.subtitle(text: text, durationMs: 6000, paragraphs: false)) }
+        // Yatay ekran pencerede çizilemiyor (simülatör sahnesi dikey kalıyor): SwiftUI görünümü doğrudan yatay boyda çizilir.
+        let screen = SubtitleScreen().environmentObject(model).environmentObject(app)
+            .environment(\.colorScheme, .dark).frame(width: 852, height: 393)
+        let renderer = ImageRenderer(content: screen)
+        renderer.scale = 3
+        let image = try XCTUnwrap(renderer.uiImage)
+        try XCTUnwrap(image.pngData()).write(to: folder.appendingPathComponent("iphone-altyazi-\(history ? "gecmis" : "hizli").png"))
+    }
+
     /// Görünümü uygulamanın sahnesinde bir pencerede açar ve PNG'ye çizer (malzeme/cam katmanları dahil).
     private func snapshot(_ view: AnyView, size: CGSize, style: UIUserInterfaceStyle, layer: Bool = false) async throws -> Data {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)

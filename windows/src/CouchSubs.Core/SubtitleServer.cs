@@ -60,6 +60,13 @@ public enum SubtitleCorners
 /// <param name="NameOnly">Konuşan rengi yalnız adı boyar (yeni arayüz). TV'ye <c>nameOnly</c>.</param>
 /// <param name="HdmiInput">Kurulumda seçilen TV girişi (1–4); yoksa null. TV'ye <c>hdmiInput</c>.</param>
 /// <param name="Corners">Kutunun köşeleri. TV'ye <c>corners</c> ("round"/"square"); eski TV uygulamaları tanımaz, yuvarlak çizer.</param>
+/// <param name="History">
+/// "Geçmiş" (sohbet geçmişi gibi, Ayarlar › Altyazı › Önceki Satırlar): son <paramref name="HistoryLines"/> satır alt alta kalır,
+/// en yenisi en altta; yeni satır gelince eskiler yukarı kayar. Varsayılan kapalı. Açıkken <paramref name="StackPrevious"/>'ın
+/// yerine geçer. TV'ye <c>history</c>; tanımayan eski TV uygulaması <c>stackPrevious</c>'a göre davranır (Geçmiş seçilince o da açılır).
+/// </param>
+/// <param name="HistoryLines">Geçmişte ekranda kalan en çok satır (en yeni dahil), 3–8; varsayılan 5. TV'ye <c>historyLines</c>.</param>
+/// <param name="HistoryFade">Yeni satır gelmezse geçmişin solmaya başladığı süre (sn); 0 = hiç solmasın. Varsayılan 20. TV'ye <c>historyFade</c>.</param>
 public sealed record SubtitleStyle(
     int FontSize = 46,
     int BottomPercent = 7,
@@ -77,9 +84,31 @@ public sealed record SubtitleStyle(
     IReadOnlyDictionary<string, string>? CharacterColors = null,
     bool NameOnly = false,
     int? HdmiInput = null,
-    SubtitleCorners Corners = SubtitleCorners.Round)
+    SubtitleCorners Corners = SubtitleCorners.Round,
+    bool History = false,
+    int HistoryLines = SubtitleStyle.DefaultHistoryLines,
+    int HistoryFade = SubtitleStyle.DefaultHistoryFade)
 {
     public const string DefaultBackgroundColor = "#101014";
+
+    public const int DefaultHistoryLines = 5;
+    public const int MinHistoryLines = 3;
+    public const int MaxHistoryLines = 8;
+    public const int DefaultHistoryFade = 20;
+    /// <summary>Ayarlarda seçilebilen solma süreleri (sn); 0 = hiç solmasın.</summary>
+    public static readonly IReadOnlyList<int> HistoryFadeChoices = [10, 20, 40, 0];
+
+    // Aralık dışı kayıt (elle düzenlenmiş dosya, başka sürüm) sınırlanır; `with` ile yazılan değer de.
+    private readonly int historyLines = ClampedHistoryLines(HistoryLines);
+    private readonly int historyFade = ClampedHistoryFade(HistoryFade);
+    public int HistoryLines { get => historyLines; init => historyLines = ClampedHistoryLines(value); }
+    public int HistoryFade { get => historyFade; init => historyFade = ClampedHistoryFade(value); }
+
+    /// <summary>Satır sayısı 3–8 aralığına çekilir.</summary>
+    public static int ClampedHistoryLines(int value) => Math.Clamp(value, MinHistoryLines, MaxHistoryLines);
+
+    /// <summary>Solma süresi: 0 (hiç) ya da 5–600 sn.</summary>
+    public static int ClampedHistoryFade(int value) => value <= 0 ? 0 : Math.Clamp(value, 5, 600);
 
     /// <summary>Köşeli kutu seçiliyse 0, değilse verilen yuvarlak köşe yarıçapı (bizim çizdiğimiz kutular için).</summary>
     public double Corner(double round) => Corners == SubtitleCorners.Square ? 0 : round;
@@ -1377,6 +1406,10 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
             ["placement"] = style.Placement.ToString().ToLowerInvariant(),
             ["setApart"] = setApart,
             ["stackPrevious"] = style.StackPrevious,
+            // Geçmiş (TV uygulaması 0.9.134 tanır; eski TV stackPrevious'a göre davranır).
+            ["history"] = style.History,
+            ["historyLines"] = style.HistoryLines,
+            ["historyFade"] = style.HistoryFade,
             ["textColor"] = style.TextColor.ToString().ToLowerInvariant(),
         };
         // Yeni alanlar (TV 0.9.77+); eski TV tanımaz, eskisi gibi çizer.

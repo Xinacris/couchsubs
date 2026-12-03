@@ -58,7 +58,7 @@ class SubtitleServerTest {
         assertEquals("event: clear\ndata: {}\n\n", SubtitleServer.clearFrame())
         assertEquals(
             "event: style\ndata: {\"background\":90,\"backgroundColor\":\"#101014\",\"backgroundShape\":\"fit\",\"bold\":false,\"bottomPercent\":7,\"corners\":\"round\",\"displayMode\":\"inApp\",\"fontSize\":46," +
-                "\"nameOnly\":false,\"placement\":\"cover\",\"setApart\":true,\"stackPrevious\":true,\"textColor\":\"white\",\"wholeLine\":false}\n\n",
+                "\"history\":false,\"historyFade\":20,\"historyLines\":5,\"nameOnly\":false,\"placement\":\"cover\",\"setApart\":true,\"stackPrevious\":true,\"textColor\":\"white\",\"wholeLine\":false}\n\n",
             SubtitleServer.styleFrame(SubtitleStyle()),
         )
         assertTrue(SubtitleServer.styleFrame(SubtitleStyle(displayMode = TvDisplayMode.OVERLAY, textColor = SubtitleTextColor.YELLOW))
@@ -72,6 +72,11 @@ class SubtitleServerTest {
         assertTrue(SubtitleServer.styleFrame(SubtitleStyle(corners = SubtitleCorners.SQUARE)).contains("\"corners\":\"square\""))
         // "Önceki satırları üstte tut" kapalıysa TV'ye false gider (Windows ve Mac ile aynı).
         assertTrue(SubtitleServer.styleFrame(SubtitleStyle(stackPrevious = false)).contains("\"stackPrevious\":false"))
+        // "Geçmiş" (Önceki Satırlar): açıkken TV'ye satır sayısı ve solma süresiyle gider; aralık dışı değerler sınırlanır.
+        val history = SubtitleServer.styleFrame(SubtitleStyle(history = true, historyLines = 7, historyFade = 0))
+        assertTrue(history.contains("\"history\":true") && history.contains("\"historyLines\":7") && history.contains("\"historyFade\":0"))
+        val wild = SubtitleServer.styleFrame(SubtitleStyle(historyLines = 40, historyFade = 2))
+        assertTrue(wild.contains("\"historyLines\":8") && wild.contains("\"historyFade\":5"))
         // "Ekran yazılarını altyazıdan ayır" kapalıysa TV'ye false gider (yoksa açık sayılır).
         assertTrue(SubtitleServer.styleFrame(SubtitleStyle(), setApart = false).contains("\"setApart\":false"))
     }

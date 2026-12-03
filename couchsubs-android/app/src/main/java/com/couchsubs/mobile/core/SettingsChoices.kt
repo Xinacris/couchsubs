@@ -35,6 +35,19 @@ enum class GamePhoneChoice { OFF, PANEL, BUBBLES }
 enum class GamePacksChoice { OFF, ON, PACK_ONLY }
 
 /**
+ * "Önceki satırlar" (Ayarlar › Altyazı): Kapalı · Hızlı konuşmada · Geçmiş. İki görünüm alanının yerini alır: stackPrevious ve
+ * history. Geçmiş'in satır sayısı (historyLines) ve solma süresi (historyFade) ayrı alanlardır, seçim onlara dokunmaz.
+ */
+enum class PreviousLinesChoice {
+    /** Yeni satır eskisinin yerine geçer. */
+    OFF,
+    /** Hızlı konuşmada önceki bir iki satır kısa süre üstte kalır (eski "Hızlı konuşmada önceki satırları üstte göster"). */
+    FAST,
+    /** Sohbet geçmişi gibi: son satırlar alt alta kalır, yeni satır gelince eskiler yukarı kayar. */
+    HISTORY,
+}
+
+/**
  * Sadeleştirilmiş Ayarlar'ın bölümleri (dört platformda aynı ad ve sıra): Çeviri · Altyazı · Okuma · Cihazlar · Uygulama,
  * ayrıca Uygulama › Gelişmiş alt sayfası.
  */
@@ -79,6 +92,10 @@ data class ChoiceFields(
     val fastSubtitleDetection: Boolean = false,
     val setTextApart: Boolean = true,
     val screenTextBeside: Boolean = false,
+    val stackPrevious: Boolean = true,
+    val history: Boolean = false,
+    val historyLines: Int = SubtitleStyle.DEFAULT_HISTORY_LINES,
+    val historyFade: Int = SubtitleStyle.DEFAULT_HISTORY_FADE,
 ) {
     /** GTA 6 telefonu okunur mu (AppSettings.readsGamePhone ile aynı kural). */
     val translatesGamePhone: Boolean get() = autoReadGamePhone || (autoScreenText && screenTextPhone)
@@ -91,6 +108,7 @@ data class ChoiceFields(
         "packsEnabled" to packsEnabled, "packOnlySubtitles" to packOnlySubtitles, "misreadWaitMs" to misreadWaitMs,
         "partialWaitMs" to partialWaitMs, "speakerColors" to speakerColors, "nameColorMode" to nameColorMode.name,
         "fastSubtitleDetection" to fastSubtitleDetection, "setTextApart" to setTextApart, "screenTextBeside" to screenTextBeside,
+        "stackPrevious" to stackPrevious, "history" to history, "historyLines" to historyLines, "historyFade" to historyFade,
     )
 
     /** [before]'a göre değişen anahtarlar (kayda yalnız bunlar yazılır; değişmeyen anahtar kayda eklenmez). */
@@ -188,6 +206,24 @@ object SettingsChoices {
     /** Karakter adı rengini yazar: mod ve speakerColors birlikte. */
     fun withNameColor(f: ChoiceFields, mode: NameColorMode): ChoiceFields =
         f.copy(nameColorMode = mode, speakerColors = mode != NameColorMode.TEXT)
+
+    /**
+     * Önceki satırlar seçimi (Mac/iPhone previousLinesChoice, Windows ile aynı): history → Geçmiş; stackPrevious → Hızlı
+     * konuşmada; değilse Kapalı.
+     */
+    fun previousLines(f: ChoiceFields): PreviousLinesChoice = when {
+        f.history -> PreviousLinesChoice.HISTORY
+        f.stackPrevious -> PreviousLinesChoice.FAST
+        else -> PreviousLinesChoice.OFF
+    }
+
+    /**
+     * Önceki satırlar seçimini yazar: Geçmiş history ile birlikte stackPrevious'ı da açar (geçmişi tanımayan eski TV
+     * uygulaması hızlı konuşmada önceki satırları gösterir); Hızlı konuşmada ve Kapalı geçmişi kapatır. Satır sayısı ve
+     * solma süresi korunur.
+     */
+    fun withPreviousLines(f: ChoiceFields, choice: PreviousLinesChoice): ChoiceFields =
+        f.copy(history = choice == PreviousLinesChoice.HISTORY, stackPrevious = choice != PreviousLinesChoice.OFF)
 
     /**
      * Uygulama › Gelişmiş › "Tümünü varsayılana döndür": Gelişmiş'teki ortak teknik ayarlar varsayılana döner (iki bekleme,

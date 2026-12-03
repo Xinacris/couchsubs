@@ -823,6 +823,36 @@ final class SubtitleServerTests: XCTestCase {
         XCTAssertTrue(try JSONDecoder().decode(SubtitleStyle.self, from: Data("{}".utf8)).stackPrevious)
     }
 
+    /// "Geçmiş": varsayılan kapalı, 5 satır, 20 sn; TV'ye `history`, `historyLines`, `historyFade` gider; eski kayıtta
+    /// alanlar yoksa varsayılanlar, aralık dışı değerler sınırlanır, öbür ayarlar korunur.
+    func testHistoryIsSentSavedAndOldStyleDefaultsOff() throws {
+        var style = SubtitleStyle()
+        XCTAssertFalse(style.history)
+        XCTAssertEqual(style.json["history"] as? Bool, false)
+        XCTAssertEqual(style.json["historyLines"] as? Int, 5)
+        XCTAssertEqual(style.json["historyFade"] as? Int, 20)
+        style.history = true
+        style.historyLines = 7
+        style.historyFade = 0
+        let decoded = try JSONDecoder().decode(SubtitleStyle.self, from: JSONEncoder().encode(style))
+        XCTAssertTrue(decoded.history)
+        XCTAssertEqual(decoded.historyLines, 7)
+        XCTAssertEqual(decoded.historyFade, 0)
+        XCTAssertEqual(decoded.json["history"] as? Bool, true)
+        let old = try JSONDecoder().decode(SubtitleStyle.self, from: Data(#"{"fontSize":58,"stackPrevious":false}"#.utf8))
+        XCTAssertFalse(old.history)
+        XCTAssertEqual(old.historyLines, 5)
+        XCTAssertEqual(old.historyFade, 20)
+        XCTAssertFalse(old.stackPrevious)
+        XCTAssertEqual(old.fontSize, 58)
+        let wild = try JSONDecoder().decode(SubtitleStyle.self,
+                                            from: Data(#"{"fontSize":58,"history":"x","historyLines":40,"historyFade":-3}"#.utf8))
+        XCTAssertFalse(wild.history)
+        XCTAssertEqual(wild.historyLines, 8)
+        XCTAssertEqual(wild.historyFade, 0)
+        XCTAssertEqual(wild.fontSize, 58)
+    }
+
     /// "Ekran yazılarını altyazıdan ayır": `style` olayı `setApart` alanını taşır (varsayılan açık); eski ayarlar açık gelir.
     func testStyleCarriesSetApart() async throws {
         let server = SubtitleServer(port: 0)

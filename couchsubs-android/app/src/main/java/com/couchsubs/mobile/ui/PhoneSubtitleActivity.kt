@@ -88,6 +88,9 @@ class PhoneSubtitleActivity : ComponentActivity() {
         }
 
 
+        /** Satır yığınının saati (sn, açılıştan beri; [com.couchsubs.mobile.core.SubtitleStack]): servis ve bu ekran aynısını kullanır. */
+        fun clock(): Double = android.os.SystemClock.elapsedRealtime() / 1000.0
+
         /** "#RRGGBB" → renk; geçersizse beyaz. */
         fun color(hex: String): Color = runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(Color.White)
 
@@ -107,8 +110,10 @@ class PhoneSubtitleActivity : ComponentActivity() {
         val color = PhoneSubtitleActivity.color(com.couchsubs.mobile.core.SubtitlePalette.textHex(settings.style))
         val weight = if (settings.bold) androidx.compose.ui.text.font.FontWeight.Bold else null
         val scale = settings.subtitleScale / 100f
-        // "Hızlı konuşmada önceki satırları üstte tut" kapalıysa soluk önceki satır gösterilmez (TV ve Windows ile aynı).
+        // Önceki satırlar Kapalı ise soluk önceki satır gösterilmez (TV ve Windows ile aynı); Geçmiş'te satırlar sohbet gibi alt
+        // alta, satır yığınından (LiveStatus.stack).
         val stackPrevious = settings.stackPrevious
+        val history = settings.history
         // "Konuşan adını renklendir": yalnız ad o konuşanın renginde, cümle "Yazı rengi"nde (TV ile aynı; bkz. SpeakerColors).
         val speakerColors = settings.speakerColors
         val wholeLine = settings.nameColorMode == com.couchsubs.mobile.core.NameColorMode.LINE
@@ -173,7 +178,21 @@ class PhoneSubtitleActivity : ComponentActivity() {
                         ) { TranslationService.translateScreen() }
                         IconAction(Icons.Filled.Close, stringResource(R.string.close)) { finish() }
                     }
-                    Column(Modifier.align(Alignment.Center).fillMaxWidth()
+                    if (history && status.running) {
+                        // Geçmiş: yığın değişince ya da bir sonraki değişim anında (solma, kalkma) yeniden çizilir.
+                        val stack = status.stack
+                        var tick by remember { mutableIntStateOf(0) }
+                        val now = remember(stack, tick) { clock() }
+                        LaunchedEffect(stack, now) {
+                            val next = stack.nextChange(now) ?: return@LaunchedEffect
+                            kotlinx.coroutines.delay(((next - now) * 1000).toLong().coerceAtLeast(0) + 20)
+                            tick++
+                        }
+                        val style = Tokens.Type.subtitleLandscape.let { base -> weight?.let { base.copy(fontWeight = it) } ?: base }
+                        SubtitleHistoryView(stack.lines(now), style, scale * phoneScale, color, speakerColors, wholeLine,
+                            Modifier.align(Alignment.Center).fillMaxSize().padding(vertical = Tokens.Control.button)
+                                .offset { androidx.compose.ui.unit.IntOffset(0, (phoneOffset * areaHeight).roundToInt()) })
+                    } else Column(Modifier.align(Alignment.Center).fillMaxWidth()
                         .offset { androidx.compose.ui.unit.IntOffset(0, (phoneOffset * areaHeight).roundToInt()) },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(Tokens.Space.gap)) {

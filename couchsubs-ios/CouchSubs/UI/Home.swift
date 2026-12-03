@@ -613,16 +613,25 @@ struct SubtitleScreen: View {
                     // Önceki satır soldurulmaz, ikincil yazı renginde olur (TASARIM.md › Yazı). Konuşana göre renk
                     // açıksa güncel satırdaki "Mattia: …" o konuşanın renginde (bkz. SpeakerColors).
                     let previous = index < model.phoneLines.count - 1
-                    Self.subtitleText(wrapped.text, colored: model.settings.speakerColors && !previous && !line.paragraphs,
-                                      base: previous ? Mobile.Palette.secondary : textColor, book: model.speakerBook,
+                    // "Geçmiş": eski satırlar %80 boyda, konuşan renkleri korunur, kademeli soluk (`dim`); süre dolunca blok
+                    // tamamen solar.
+                    let history = line.role == .history
+                    let historyMode = model.settings.style.history
+                    Self.subtitleText(wrapped.text, colored: model.settings.speakerColors && (!previous || history) && !line.paragraphs,
+                                      base: previous && !history ? Mobile.Palette.secondary : textColor, book: model.speakerBook,
                                       wholeLine: model.settings.style.nameColorMode == .line)
-                        .font(Mobile.TypeScale.subtitle(landscape: true, scale: scale * CGFloat(wrapped.scale)))
+                        .font(Mobile.TypeScale.subtitle(landscape: true, scale: scale * CGFloat(wrapped.scale) * (history ? 0.8 : 1)))
                         .fontWeight(model.settings.style.bold ? .bold : nil)
-                        .opacity(line.fading ? 0.4 : 1)
+                        .opacity(line.fading ? (historyMode ? 0 : 0.4) : line.dim)
+                        .animation(.linear(duration: SubtitleStack.fadeDuration(history: historyMode)), value: line.fading)
                         .multilineTextAlignment(.center)
                         .minimumScaleFactor(0.5)
+                        .transition(.opacity)
                 }
             }
+            // "Geçmiş": yeni satır gelince eskiler yumuşakça yukarı kayar, en üstteki solarak çıkar.
+            .animation(model.settings.transitionAnimations ? .easeOut(duration: SubtitleStack.historySlide) : .linear(duration: 0.15),
+                       value: model.settings.style.history ? model.phoneLines.map(\.id) : [])
             .padding(.horizontal, Mobile.Space.screen)
             .padding(.bottom, Mobile.Space.screen * 2)
             // Parmakla yukarı ya da aşağı taşınır (ekranın en çok %40'ı); yazı ekrandan çıkmaz.

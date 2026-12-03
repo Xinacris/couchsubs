@@ -552,6 +552,7 @@ private struct SubtitleSettings: View {
                 LookCard()
                 if model.settings.output.usesPlacement { PlacementCard() }
                 NameCard()
+                PreviousLinesCard()
                 if model.settings.output.showsOnComputer {
                     DSCard(scrolls: false) {
                         DSCardHeader("Subtitle Window")
@@ -620,6 +621,43 @@ private struct NameCard: View {
                     }
                 }
             }
+        }
+    }
+}
+
+/// Önceki satırlar: Kapalı · Hızlı Konuşmada · Geçmiş (sohbet geçmişi gibi; `PreviousLinesChoice`). Geçmiş'te satır sayısı
+/// (3–8) ve sessizlikte solma süresi. TV, telefon, altyazı ve yayın penceresi aynı yığını çizer (`SubtitleStack`).
+private struct PreviousLinesCard: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        let choice = model.settings.previousLinesChoice
+        let selection = Binding<PreviousLinesChoice>(get: { model.settings.previousLinesChoice },
+                                                     set: { model.settings.previousLinesChoice = $0 })
+        DSCard(scrolls: false) {
+            DSCardHeader("Previous Lines")
+            DSUnit(hint: Self.hint(choice)) {
+                DSTabs(selection: selection, items: [(PreviousLinesChoice.off, "Off"), (.fast, "Fast Dialogue"), (.history, "History")])
+            }
+            if choice == .history {
+                DSUnit(title: "Number of Lines", hint: "How many lines stay on screen, including the newest.") {
+                    DSTabs(selection: $model.settings.style.historyLines,
+                           items: SubtitleStyle.historyLineRange.map { ($0, LocalizedStringKey("\($0)")) })
+                }
+                DSUnit(title: "Fade After Silence", hint: "If no new line arrives for this long, the history slowly fades away.") {
+                    DSTabs(selection: $model.settings.style.historyFade,
+                           items: [(10, "10 s"), (20, "20 s"), (40, "40 s"), (0, "Never")])
+                }
+            }
+        }
+        .animation(DS.animation(.medium, reduced: !model.settings.transitionAnimations), value: choice)
+    }
+
+    static func hint(_ choice: PreviousLinesChoice) -> LocalizedStringKey {
+        switch choice {
+        case .off: "Each new line replaces the previous one."
+        case .fast: "In fast dialogue, earlier lines stay above the new one for a moment."
+        case .history: "Lines stay stacked like a chat; when a new line arrives, older ones slide up and fade."
         }
     }
 }
@@ -947,18 +985,20 @@ private struct AdvancedSettings: View {
                         }
                     }
                 }
-                DSCard(scrolls: false) {
-                    DSCardHeader("Subtitles")
-                    if model.settings.output.usesPlacement {
-                        DSSelectRow(title: "Background area", selection: $model.settings.style.backgroundShape,
-                                    options: [(SubtitleBackgroundShape.fit, String(localized: "Fit the text")), (SubtitleBackgroundShape.band, String(localized: "Full-width band"))],
-                                    hint: "A full-width band also covers the sides of the English subtitle.")
-                    }
-                    DSSwitchRow(title: "Keep previous lines above in fast dialogue", subtitle: "When off, each new line replaces the previous one.",
-                                isOn: $model.settings.style.stackPrevious)
-                    // Görüntü modu yalnız Android TV'de anlamlı.
-                    if model.settings.output.showsOnTV, model.tv?.brand == .androidTV {
-                        AndroidDisplayModePicker(mode: $model.settings.style.displayMode)
+                // "Önceki satırları üstte göster" Altyazı › Önceki Satırlar'a taşındı; kart yalnız gösterecek ayar varsa çıkar.
+                let androidTV = model.settings.output.showsOnTV && model.tv?.brand == .androidTV
+                if model.settings.output.usesPlacement || androidTV {
+                    DSCard(scrolls: false) {
+                        DSCardHeader("Subtitles")
+                        if model.settings.output.usesPlacement {
+                            DSSelectRow(title: "Background area", selection: $model.settings.style.backgroundShape,
+                                        options: [(SubtitleBackgroundShape.fit, String(localized: "Fit the text")), (SubtitleBackgroundShape.band, String(localized: "Full-width band"))],
+                                        hint: "A full-width band also covers the sides of the English subtitle.")
+                        }
+                        // Görüntü modu yalnız Android TV'de anlamlı.
+                        if androidTV {
+                            AndroidDisplayModePicker(mode: $model.settings.style.displayMode)
+                        }
                     }
                 }
                 DSCard(scrolls: false) {
@@ -999,6 +1039,8 @@ struct SubtitlePreviewBox: View {
                     Spacer(minLength: 0)
                     ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
                         sample(line, index: index, current: index == lines.count - 1, style: style, size: CGFloat(display) * 0.5)
+                            // "Geçmiş": eski satırlar TV'deki gibi kademeli soluk (en yeni tam opak).
+                            .opacity(style.history ? SubtitleStack.historyOpacity(age: lines.count - 1 - index, lines: style.historyLines) : 1)
                     }
                 }
                 .padding(DS.space("m"))

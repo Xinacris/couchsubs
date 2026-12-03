@@ -47,7 +47,6 @@ public partial class SettingsView : UserControl
         Position.Value = settings.Style.BottomPercent;
         ShowPlacement(settings.Style.Placement);
         BackgroundShape.SelectedItem = BackgroundShape.Items.Cast<ComboBoxItem>().First(item => (string)item.Tag == settings.Style.BackgroundShape.ToString());
-        StackPrevious.IsChecked = settings.Style.StackPrevious;
         MisreadWait.Value = settings.MisreadWaitMs / 1000.0;
         PartialWait.Value = settings.PartialWaitMs / 1000.0;
         ShowWaits();
@@ -1887,9 +1886,6 @@ public partial class SettingsView : UserControl
         MisreadWaitValue.Text = $"{MisreadWait.Value.ToString("0.0", System.Globalization.CultureInfo.CurrentCulture)} {unit}";
         PartialWaitValue.Text = $"{PartialWait.Value.ToString("0.0", System.Globalization.CultureInfo.CurrentCulture)} {unit}";
     }
-
-    private void OnStackPrevious(object sender, RoutedEventArgs e) =>
-        Update(s => s with { Style = s.Style with { StackPrevious = StackPrevious.IsChecked == true } });
 
     private void OnDisplayMode(object sender, SelectionChangedEventArgs e)
     {

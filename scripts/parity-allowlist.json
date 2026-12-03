@@ -45,7 +45,10 @@
       "Passcode saved.": "bkz. 'Enter the 4-digit passcode.' (Android'de 'Kaydedildi' etiketi).",
       "Remove passcode": "Android'de alan boşaltılınca şifre silinir (her tuşta kaydedilir).",
       "Share Log": "Yeni arayüz: iPhone ana ekranındaki ve çeviri ekranındaki Günlüğü Paylaş düğmesinin (LogShareButton, Profile.swift'te tanımlı) varsayılan adı; Hakkında'da Android'le aynı 'Share logs' kullanılır.",
-      "CouchSubs": "Yerleşim farkı: iPhone Hakkında ekranındaki uygulama adı (sürümle birlikte); Android Hakkında penceresinin başlığında aynı ad sürümle yazar."
+      "CouchSubs": "Yerleşim farkı: iPhone Hakkında ekranındaki uygulama adı (sürümle birlikte); Android Hakkında penceresinin başlığında aynı ad sürümle yazar.",
+      "10 s": "Bilinçli (yazım farkı, aynı seçenek): Geçmiş › Sessizlikte Solsun'un 10/20/40 sn seçenekleri; iPhone ayrı metinlerle, Android tek biçim dizesiyle (settings_history_fade_seconds) yazar.",
+      "20 s": "Bilinçli (yazım farkı, aynı seçenek): Geçmiş › Sessizlikte Solsun'un 10/20/40 sn seçenekleri; iPhone ayrı metinlerle, Android tek biçim dizesiyle (settings_history_fade_seconds) yazar.",
+      "40 s": "Bilinçli (yazım farkı, aynı seçenek): Geçmiş › Sessizlikte Solsun'un 10/20/40 sn seçenekleri; iPhone ayrı metinlerle, Android tek biçim dizesiyle (settings_history_fade_seconds) yazar."
     },
     "android_only": {
       "When the Xbox connection drops": "iPhone aynı anahtarı 'Xbox connection' başlığı ve 'Notify me when the connection drops' açıklamasıyla gösterir (konsol Xbox seçiliyken, #1470).",
@@ -70,7 +73,8 @@
       "This is a test subtitle. Can you see it on top of the game?": "iPhone deneme altyazısı metnini PhoneModel.sendTestSubtitle içinde kurar.",
       "Close": "Android Hakkında penceresinin kapatma düğmesi; iPhone Hakkında ekranı geri düğmesiyle kapanır.",
       "© 2026 Enmera · AGPL-3.0": "Ayarlar'ın künye satırı; iPhone aynı bilgiyi Text(verbatim:) ile verir (sürüm numarası çalışırken eklenir).",
-      "HDMI %1$d": "Aynı metin: iPhone sekme ve rozette ara değerle yazar (\"HDMI \\(n)\"), katalog anahtarı yok; Android'de biçim metni."
+      "HDMI %1$d": "Aynı metin: iPhone sekme ve rozette ara değerle yazar (\"HDMI \\(n)\"), katalog anahtarı yok; Android'de biçim metni.",
+      "%@ s": "Bilinçli (yazım farkı, aynı seçenek): Geçmiş › Sessizlikte Solsun'un 10/20/40 sn seçenekleri; iPhone ayrı metinlerle, Android tek biçim dizesiyle (settings_history_fade_seconds) yazar."
     }
   },
   "style_fields": {
