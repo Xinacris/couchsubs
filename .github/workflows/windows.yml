@@ -410,10 +410,10 @@ jobs:
         shell: pwsh
         run: |
           $p = Start-Process publish/CouchSubs/CouchSubs.exe -ArgumentList "--render-screens", "$PWD/screens" -PassThru
-          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "ekran görüntüsü aracı zamanında bitmedi" }
+          if (-not $p.WaitForExit(240000)) { $p.Kill(); throw "ekran görüntüsü aracı zamanında bitmedi" }
           if (Test-Path screens/errors.txt) { Get-Content screens/errors.txt; throw "ekranlardan biri hata verdi" }
           $count = (Get-ChildItem screens -Filter *.png).Count
-          if ($count -lt 98) { throw "beklenen 98 ekran görüntüsü (ScreenRenderer.ExpectedCount), bulunan: $count" }
+          if ($count -lt 102) { throw "beklenen 102 ekran görüntüsü (ScreenRenderer.ExpectedCount), bulunan: $count" }
 
       # Ekranların önce/sonra karşılaştırması için (ör. Ayarlar değişiklikleri) görüntüler indirilebilir.
       - uses: actions/upload-artifact@v4
