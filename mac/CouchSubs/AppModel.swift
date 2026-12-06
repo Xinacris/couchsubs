@@ -4098,6 +4098,8 @@ final class AppModel: ObservableObject {
                 SubtitleLog.write("takılan okuma bırakıldı, okuyucu yeniden kuruldu: okuma \(ms) ms'dir dönmüyordu\(cancelled ? " (istek iptal edildi)" : ""); \(rescued ? "yeni okuyucu sınanıyor, altyazı yedek okuyucudan sürüyor" : "okuma yeni okuyucuda sürüyor")")
             case .recoveredAfterRebuild(let reads):
                 SubtitleLog.write("okuma düzeldi (yeniden kurulumdan sonra): yeni okuyucu art arda \(reads) okumayı süresinde bitirdi; asıl okuyucuya dönüldü, yedek kapatıldı")
+            case .probing(let attempt, let next):
+                SubtitleLog.write("yazı tanıma kilitli, okuma satır yeri vermeyen yedekte: asıl okuyucu yeni kuyrukta yeniden sınanıyor (\(attempt). deneme; tutmazsa \(next / 1000) sn sonra yeniden)")
             case .parked(let still, _):
                 SubtitleLog.write("yeni okuyucu da tek okuma bitiremeden takıldı: macOS yazı tanıma kilidi bırakılan okumada (bitmeyen: \(still)); yeniden kurma durdu, okumalar yedek okuyucuda (ayrı süreç) sürüyor; kilit serbest kalınca asıl okuyucuya dönülecek")
             }

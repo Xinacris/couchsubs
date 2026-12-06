@@ -228,6 +228,8 @@ public final class SubtitlePipeline {
     private var loggedPhone: String?
     /// Satır yeri vermeyen yedekte telefonun yerinin kapatıldığı günlüğe yazıldı (oturumda bir kez, #1704).
     private var loggedPhoneMask = false
+    /// Yersiz okumada atılan son satırlar (günlüğe değişince bir kez).
+    private var loggedPlaceless = ""
     /// Sessizlik bekçisi (`watchSilence`).
     private var silence = SilenceWatch()
     /// Günlüğe yazılmış son "altyazı sayılmadı" kümesi (`logLeftOut`).
@@ -487,6 +489,20 @@ public final class SubtitlePipeline {
         // Konuşma değişirken sabit duran görev/HUD satırı ("Get in the sea plane", GTA 6) altyazı bloğuna katılmaz.
         // Karede kendi altyazımız (OBS Program projektörü, CouchSubs'ın OBS katmanı) varsa okunmaz (bkz. `OwnSubtitles`).
         var (seen, ownLines) = own.split(visible, place: place)
+        // Satır yeri vermeyen okumada (Canlı Metin yedeği) altyazı bloğu yerinden bulunamaz: yalnız altyazıya benzeyen
+        // satırlar kalır; menü, silah çarkı ve harita yazıları altyazı sayılmaz (#1737, #1731).
+        if seen.lacksPlaces {
+            let picked = PlacelessSubtitle.pick(seen)
+            if picked.lines.count < seen.lines.count {
+                let dropped = seen.lines.filter { !picked.lines.contains($0) }.map(\.text).joined(separator: " / ")
+                if dropped != loggedPlaceless {
+                    loggedPlaceless = dropped
+                    log("yersiz okuma: \(SubtitleLog.excerpt(dropped)) altyazıya benzemiyor, altyazı sayılmadı")
+                }
+                countReject("yersiz okumada altyazıya benzemiyor")
+            }
+            seen = picked
+        }
         if let phone = handset {
             let kept = seen.lines.filter { line in
                 line.box.map { box in
