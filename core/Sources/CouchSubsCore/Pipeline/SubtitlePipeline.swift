@@ -490,8 +490,9 @@ public final class SubtitlePipeline {
         // Karede kendi altyazımız (OBS Program projektörü, CouchSubs'ın OBS katmanı) varsa okunmaz (bkz. `OwnSubtitles`).
         var (seen, ownLines) = own.split(visible, place: place)
         // Satır yeri vermeyen okumada (Canlı Metin yedeği) altyazı bloğu yerinden bulunamaz: yalnız altyazıya benzeyen
-        // satırlar kalır; menü, silah çarkı ve harita yazıları altyazı sayılmaz (#1737, #1731).
-        if seen.lacksPlaces {
+        // satırlar kalır; menü, silah çarkı ve harita yazıları altyazı sayılmaz (#1737, #1731). Yalnız okuma gerçekten
+        // yedekten geliyorsa: satır yeri vermeyen eski/sahte okuyucularda (`TextReader.read`) seçim yapılmaz.
+        if seen.lacksPlaces, readQueue.readsWithoutPlaces {
             let picked = PlacelessSubtitle.pick(seen)
             if picked.lines.count < seen.lines.count {
                 let dropped = seen.lines.filter { !picked.lines.contains($0) }.map(\.text).joined(separator: " / ")
