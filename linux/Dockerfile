@@ -78,6 +78,8 @@ RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq 
       libtesseract5 tesseract-ocr-eng openssh-client ca-certificates >/dev/null \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=app /app /app
+# Xbox oynatıcısının bu sunucudaki CPU/bellek ölçümü: docker exec couchsubs node /app/xbox-bench.cjs 720 30
+COPY linux/xbox-bench.cjs /app/xbox-bench.cjs
 # Xbox: köprü (bridge.cjs) Playwright'ın getirdiği Node ile çalışır (ayrı Node kurulmaz); oynatıcı için başsız Chromium
 # (Playwright'ın bu sürüme uyan "headless shell" derlemesi) ve sistem kitaplıkları. Tarayıcı profili her bağlantıda
 # geçici klasörde açılır, kapanınca silinir.

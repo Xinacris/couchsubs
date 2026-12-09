@@ -65,9 +65,28 @@ Chromium'da açılır. Tarayıcıyı .NET'ten **Microsoft.Playwright** sürer. B
   **Leptonica** (`pixReadMem`) kullanılır: `libtesseract5` zaten `liblept5`'i ve libjpeg'i getiriyor. ~5–10 ms.
 - **Bellek ve imaj.** Chromium ~250–400 MB bellek. İmaj ~+450 MB (headless shell + sistem kitaplıkları + Node 22 +
   Playwright sürücüsü).
-- **Kısma seçeneği.** Konsoldan 720p istemek çözme yükünü yarıya indirir. Ancak bunun için bridge.cjs'teki
-  `displayInfo`'yu değiştirmek gerekir (ortak dosya). İlk sürümde yapılmaz; ölçüm kötü çıkarsa ortam değişkeniyle
-  açılan küçük bir yama olarak önerilir.
+- **Kısma (yapıldı).** Konsoldan 720p istenir: `COUCHSUBS_XBOX_RESOLUTION=720`, varsayılan; `1080` seçilebilir.
+  bridge.cjs değişmez. Linux'a özgü `xbox-resolution.cjs`, `NODE_OPTIONS=--require` ile köprüden önce yüklenir ve
+  `X-MS-Device-Info` başlığındaki `displayInfo` boyutunu değiştirir. Xbox'ın ev yayınında bu boyutu izlediği
+  varsayımdır: xCloud tarayıcı istemcileri böyle davranır. İlk gerçek bağlantıda günlükteki
+  `ilk kare WxH` satırından doğrulanır.
+
+**Ölçüm (Aşama 2, `linux/xbox-bench.cjs`).** Xbox yerine bir tarayıcı H.264 WebRTC yayını gönderdi. Ayrı bir başsız
+Chromium player.html'in yaptığını yaptı: çözme, saniyede 10 kare 1280 genişliğe küçültme, Worker'da JPEG ve base64
+taşıma. Yalnız alıcının süreç ağacı ölçüldü. Ortam: Ryzen 5 5500, `taskset` ile 2 çekirdeğe sınırlı.
+
+| Akış | Çözülen | Alınan kare | Alıcı CPU | Alıcı bellek (PSS) |
+|---|---|---|---|---|
+| 1280×720 60 kare/sn | 60 kare/sn | 10 kare/sn, ~40 KB base64 | 0,29 çekirdek | ~660 MB (90 sn'de en çok 708 MB, büyümüyor) |
+| 1920×1080 60 kare/sn | ~49 kare/sn (2 çekirdek yetmedi) | 10 kare/sn | 0,65 çekirdek | ~740 MB |
+
+Belleğin çoğu renderer'da (~360 MB: WebRTC jitter buffer, video kareleri, V8). Sunucunun geri kalanı da eklenince Xbox
+kipinde toplam bellek yaklaşık **1–1,2 GB** olur: .NET sunucusu, OCR ve çeviri modeli (~250–400 MB), Playwright
+sürücüsü (Node, ~60 MB) ve köprü (Node, ~60 MB). Pi-hole'la birlikte en az 2 GB RAM gerekir; 4 GB rahattır.
+
+Eski bir dizüstü çekirdeği bu Ryzen çekirdeğinin yarısı ile üçte biri arasında güçtedir. Bu yüzden beklenen yük
+720p'de ~0,6–1, 1080p'de ~1,5–2 çekirdektir; varsayılan 720p bu yüzden. Ölçüm sunucuda yinelenebilir:
+`docker exec couchsubs node /app/xbox-bench.cjs 720 30`.
 
 **Artılar.** Windows'ta sahada kanıtlanmış aynı oynatıcı ve aynı sinyalleşme kullanılır. Boşta uyarısına dokunuş, kare
 onayları ve kanal günlükleri bedavaya gelir. Windows'la davranış farkı en az olur. Ortak koda dokunulmaz. Yukarı akıştaki
@@ -163,9 +182,13 @@ Ekransız sunucuda "cihazın kendi hoparlörü" pratikte yok. Yazılımla **kesi
      parça; FFmpeg zaten imajda.
    - Donanım ~20–30 €. Xbox'ta HDCP'nin kapatılması gerekir (Ayarlar › Genel › TV ve ekran seçenekleri › Video
      modları › HDCP'ye izin ver). Senin konsolunda doğrulanmalı.
-4. **Deneme: sessiz teklif.** Linux'ta SDP teklifinden ses m= satırı çıkarılır ya da `inactive` yapılır (`sdp` RPC'si
+4. **Deneme: sessiz teklif.** Linux'ta SDP teklifinin ses bölümü `inactive` yapılır. Satır silinmez, çünkü yanıtın
+   m= satırları yerel teklifle aynı olmalı (`sdp` RPC'si
    .NET'ten geçtiği için ortak koda dokunmadan yapılabilir). Xbox'ın teklifi reddedip reddetmediği ve HDMI sesini
    açık bırakıp bırakmadığı **bilinmiyor**. İlk Xbox denemesinde 5 dakikada sınanabilir; işe yararsa en iyisi bu.
+
+**Seçilen (onaylandı).** Görüntü kaynağı takılabilir: `ICaptureSource` / `CaptureSources` (linux/), denetleyicinin
+"seçilen pencere" yolu. İleride bir V4L2 yakalama kartı kaynağı Xbox yayın yoluna dokunmadan eklenir.
 
 **Önerim.** (a)'yı ses modu ortam değişkeniyle kurarım: `COUCHSUBS_XBOX_AUDIO=off|alsa|strip`. Varsayılan `off`
 olur (Windows'ta ayar kapalıyken olanla aynı). `strip` denemesini ilk gerçek testte yaparız. İşe yaramazsa kalıcı yol
@@ -179,6 +202,8 @@ olur (Windows'ta ayar kapalıyken olanla aynı). `strip` denemesini ilk gerçek 
 - **Yeni dış adresler.** Yalnız bridge.cjs'in Windows'ta zaten konuştukları: xal-node / Microsoft girişi
   (`login.live.com`, `login.microsoftonline.com`), Xbox Live kimlik (`*.auth.xboxlive.com`, `sisu.xboxlive.com`),
   xHome (`*.gssv-play-prod.xboxlive.com`), konsol listesi (`xccs.xboxlive.com`).
+- **STUN.** Paketteki xCloudPlayer `stun.l.google.com` / `stun1.l.google.com` kullanır; Windows bunlara gider.
+  Linux taklidi `iceServers`'ı boşaltır, yani Linux sürümü Windows'tan bir dış adres eksik konuşur.
 - **Chromium.** Playwright'ın varsayılan bayrakları arka plan ağını, bileşen güncellemesini ve eşitlemeyi kapatır.
   Ek olarak sayfa yalnız `couchsubs-xbox.local`'e gidebilir (Route ile geri kalan HTTP engellenir).
   `RTCPeerConnection` yapılandırmasına `iceServers: []` zorlanır ki dış STUN'a gidilmesin. Bunun Xbox'ın ev ağı
