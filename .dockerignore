@@ -12,3 +12,6 @@ dist
 !windows/native/bin
 mac/CouchSubs.xcodeproj
 third-party/build
+# Xbox köprüsü imajda yeniden kurulup derlenir (linux/Dockerfile, xbox aşaması); yerel kopyalar bağlama girmesin.
+**/node_modules
+windows/xbox-bridge/dist
