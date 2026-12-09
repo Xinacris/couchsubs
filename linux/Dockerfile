@@ -68,7 +68,7 @@ RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq 
  && dotnet /app/couchsubs.dll --install-browser --with-deps >/dev/null
 COPY linux/CouchSubs.Linux.Tests linux/CouchSubs.Linux.Tests
 RUN ln -sf /app/.playwright/node/*/node /usr/local/bin/node \
- && dotnet test linux/CouchSubs.Linux.Tests -c Release --nologo -v q
+ && COUCHSUBS_REQUIRE_NATIVE_TESTS=1 dotnet test linux/CouchSubs.Linux.Tests -c Release --nologo -v q
 
 # --- Çalışma imajı ---
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble
