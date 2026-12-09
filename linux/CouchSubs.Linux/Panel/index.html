@@ -120,10 +120,14 @@ function wizard(s) {
   var body = '';
   switch (s.step) {
     case 'Welcome':
-      body = '<h1>' + t('PS5 oyunlarına Türkçe altyazı', 'Subtitles for your PS5 games') + '</h1>' +
+      body = '<h1>' + (isXbox(s) ? t('Xbox oyunlarına Türkçe altyazı', 'Subtitles for your Xbox games') : t('PS5 oyunlarına Türkçe altyazı', 'Subtitles for your PS5 games')) + '</h1>' +
         '<p>' + t('CouchSubs oyundaki altyazıyı okur, çevirir ve TV\'de oyunun üstünde gösterir. Kurulum birkaç dakika sürer.',
                   'CouchSubs reads the in-game subtitles, translates them and shows them on your TV on top of the game. Setup takes a few minutes.') + '</p>' +
-        '<div class="card"><p>' + t('Aynı ağda PS5, desteklenen bir TV ve ikinci bir PSN hesabı gerekir.', 'You need a PS5, a supported TV on the same network and a second PSN account.') + '</p></div>' +
+        consoleKind(s) +
+        '<div class="card"><p>' + (isXbox(s)
+          ? t('Aynı ağda Xbox, desteklenen bir TV ve Xbox\'ta kullandığınız Microsoft hesabı gerekir. Xbox\'ta Ayarlar › Cihazlar ve bağlantılar › Uzak özellikler açık olmalı.',
+              'You need an Xbox, a supported TV on the same network and the Microsoft account you use on the Xbox. Turn on Settings › Devices & connections › Remote features on the Xbox.')
+          : t('Aynı ağda PS5, desteklenen bir TV ve ikinci bir PSN hesabı gerekir.', 'You need a PS5, a supported TV on the same network and a second PSN account.')) + '</p></div>' +
         health(s);
       break;
     case 'SecondAccount':
@@ -136,6 +140,7 @@ function wizard(s) {
         '<li>' + t('O kullanıcıda giriş parolası olmamalı.', 'That user must not have a login passcode.') + '</li></ol></div>';
       break;
     case 'PsnLogin':
+      if (isXbox(s)) { body = xboxLogin(s); break; }
       body = '<h1>' + t('PSN girişi', 'PSN sign-in') + '</h1>' +
         '<p>' + t('İkinci hesapla Sony\'nin sayfasında giriş yapın. Parolanız yalnız Sony\'ye gider.', 'Sign in with the second account on Sony\'s page. Your password goes only to Sony.') + '</p>' +
         '<div class="card"><ol>' +
@@ -154,6 +159,7 @@ function wizard(s) {
         (s.hasAccount ? '<span class="ok">' + t('Hesap alındı', 'Account saved') + '</span>' : '') + '</div>' + err('psnManual') + '</details>';
       break;
     case 'Console':
+      if (isXbox(s)) { body = xboxConsoles(s); break; }
       body = '<h1>' + t('PS5\'i eşleyin', 'Pair your PS5') + '</h1>' +
         '<p>' + t('PS5\'te ikinci kullanıcıyla: Ayarlar › Sistem › Uzaktan Oynatma › Cihaz Bağla. Ekrandaki 8 haneli kodu girin.',
                   'On the PS5 as the second user: Settings › System › Remote Play › Link Device. Enter the 8-digit code shown.') + '</p>' +
@@ -206,16 +212,62 @@ function wizard(s) {
         '<div class="row" style="margin-top:12px">' + btn('test', t('Deneme altyazısı gönder', 'Send a test subtitle'), 'primary') + '</div>' + err('test') + '</div>';
       break;
   }
-  var steps = STEPS, index = steps.indexOf(s.step);
+  // Xbox'ta ikinci hesap adımı yoktur (denetleyici atlar).
+  var steps = isXbox(s) ? STEPS.filter(function (x) { return x !== 'SecondAccount'; }) : STEPS, index = steps.indexOf(s.step);
   return '<div class="progress" role="progressbar" aria-valuemin="1" aria-valuemax="' + steps.length + '" aria-valuenow="' + (index + 1) + '"><div style="width:' + ((index + 1) / steps.length * 100) + '%"></div></div>' +
     body + '<div class="row end">' +
     (index > 0 ? btn('back', t('Geri', 'Back')) : '<span></span>') +
     btn('advance', s.step === 'Test' ? t('Bitir', 'Finish') : s.step === 'Welcome' ? t('Başla', 'Start') : t('Devam', 'Continue'), 'primary', s.canAdvance ? '' : 'disabled') + '</div>';
 }
 
+// --- Xbox (Windows'taki XboxLoginStep ve XboxConsoleStep; durum metinleri sunucudan, ortak çeviri dosyasından) ---
+function isXbox(s) { return !!(s.xbox && s.xbox.isXbox); }
+function consoleKind(s) {
+  if (!s.xbox || !s.xbox.available) return '';
+  return '<div class="card"><h2>' + t('Konsol', 'Console') + '</h2><div class="row">' +
+    ['PlayStation', 'Xbox'].map(function (k) {
+      var on = s.xbox.kind === k;
+      return '<button data-kind="' + k + '" class="' + (on ? 'primary' : '') + '"' + (on || busy.kind ? ' disabled' : '') + '>' + (k === 'Xbox' ? 'Xbox' : 'PS5') + '</button>';
+    }).join('') + '</div>' + err('kind') + '</div>';
+}
+function xboxLogin(s) {
+  var x = s.xbox, login = x.login;
+  return '<h1>' + t('Microsoft girişi', 'Microsoft sign-in') + '</h1>' +
+    '<p>' + t('Xbox\'ta kullandığınız Microsoft hesabıyla giriş yapın. Giriş telefonda ya da bilgisayarda yapılır; parolanız yalnız Microsoft\'a gider.',
+              'Sign in with the Microsoft account you use on your Xbox, on your phone or computer. Your password goes only to Microsoft.') + '</p>' +
+    '<div class="card">' +
+    (login
+      ? '<ol><li><a class="button primary" target="_blank" rel="noopener" href="' + esc(login.url) + '">' + esc(login.url.replace(/^https?:\/\//, '')) + '</a></li>' +
+        '<li>' + t('Bu kodu girin:', 'Enter this code:') + '<p class="code" style="font-size:2em;letter-spacing:.15em;margin:8px 0"><b>' + esc(login.code) + '</b></p></li>' +
+        '<li>' + t('Xbox\'taki Microsoft hesabıyla giriş yapıp izin verin. Giriş kendiliğinden tamamlanır.', 'Sign in with the Microsoft account on your Xbox and allow access. Sign-in finishes on its own.') + '</li></ol>'
+      : '<div class="row">' + btn('xboxLogin', x.hasAccount ? t('Yeniden giriş yap', 'Sign in again') : t('Microsoft ile giriş yap', 'Sign in with Microsoft'), 'primary', x.waiting ? 'disabled' : '') + '</div>') +
+    (x.status ? '<p class="' + (x.hasAccount ? 'ok' : x.error ? 'warn' : 'busy') + '">' + esc(x.status) + '</p>' : '') +
+    (x.hasAccount && !x.status ? '<p class="ok">' + t('Microsoft hesabı alındı', 'Microsoft account saved') + '</p>' : '') +
+    (x.error ? '<p class="error" role="alert">' + esc(x.error) + '</p>' : '') + err('xboxLogin') + '</div>';
+}
+function xboxConsoles(s) {
+  var x = s.xbox;
+  return '<h1>' + t('Xbox\'ınızı seçin', 'Choose your Xbox') + '</h1>' +
+    '<p>' + t('Xbox açık ya da Hazır bekleme modunda olmalı; Ayarlar › Cihazlar ve bağlantılar › Uzak özellikler › Uzak özellikleri etkinleştir açık olmalı.',
+              'The Xbox must be on or in Sleep mode, with Settings › Devices & connections › Remote features › Enable remote features turned on.') + '</p>' +
+    '<div class="card">' +
+    (x.selected ? '<p class="ok">' + t('Seçildi: ', 'Selected: ') + esc(x.selected.name) + ' (' + esc(x.selected.model) + ')</p>' : '') +
+    '<div class="row">' + btn('xboxConsoles', t('Xbox\'ları getir', 'Find my Xbox consoles')) + '</div>' + err('xboxConsoles') +
+    (x.consolesStatus ? '<p class="muted" style="margin-top:8px">' + esc(x.consolesStatus) + '</p>' : '') +
+    '<div class="list" style="margin-top:12px">' + (x.consoles || []).map(function (c) {
+      return '<button data-xbox-id="' + esc(c.id) + '"' + (busy.xboxSelect ? ' disabled' : '') + '><span>' + esc(c.name) + '</span><span class="muted">' + esc(c.model) +
+        (c.note ? ' — ' + esc(c.note) : '') + '</span></button>';
+    }).join('') + '</div>' + err('xboxSelect') + '</div>';
+}
+// Kurulumdan sonra giriş ya da Xbox seçimi eksikse (Windows/Mac'teki bağlama düğmesi).
+function xboxLink(s) {
+  if (!isXbox(s) || !s.xbox.needsLink) return '';
+  return '<div class="card"><p class="warn">' + esc(s.xbox.linkTitle) + '</p>' + btn('xboxLink', s.xbox.linkTitle, 'primary') + err('xboxLink') + '</div>';
+}
+
 function health(s) {
   var problems = [];
-  if (!s.nativeAvailable) problems.push(t('PS5 bağlantı kütüphanesi (couchsubs_native.so) yüklenemedi.', 'The PS5 connection library (couchsubs_native.so) could not be loaded.'));
+  if (!s.nativeAvailable && !isXbox(s)) problems.push(t('PS5 bağlantı kütüphanesi (couchsubs_native.so) yüklenemedi.', 'The PS5 connection library (couchsubs_native.so) could not be loaded.'));
   if (s.ocrMissing) problems.push(t('Yazı tanıma (Tesseract) bulunamadı.', 'Text recognition (Tesseract) was not found.'));
   if (s.tv && s.tv.brand === 'AndroidTv' && !s.bundledAndroidTvApp)
     problems.push(t('Android TV paketi (APK) bu kurulumda yok; TV uygulaması buradan kurulamaz. İmajı yeniden derleyin (linux/build.sh, COUCHSUBS_TV_RELEASE).', 'The Android TV package (APK) is missing from this build; the TV app cannot be installed from here. Rebuild the image (linux/build.sh, COUCHSUBS_TV_RELEASE).'));
@@ -291,7 +343,7 @@ function pairingOpen() {
 
 function home(s) {
   var r = s.settings.region, style = s.settings.style;
-  return '<div class="card">' + statusRow('PS5', s.ps5) + (s.ps5.detail ? '<p class="muted">' + esc(s.ps5.detail) + '</p>' : '') + statusRow('TV', s.tvStatus) +
+  return xboxLink(s) + '<div class="card">' + statusRow(isXbox(s) ? 'Xbox' : 'PS5', s.ps5) + (s.ps5.detail ? '<p class="muted">' + esc(s.ps5.detail) + '</p>' : '') + statusRow('TV', s.tvStatus) +
     (s.translator !== 'Ready' ? '<p class="warn">' + t('Çeviri modeli hazır değil.', 'The translation model is not ready.') + '</p>' + model(s) : '') +
     (s.ocrMissing ? '<p class="error">' + t('Yazı tanıma (Tesseract) bulunamadı.', 'Text recognition (Tesseract) was not found.') + '</p>' : '') + '</div>' +
     (s.running
@@ -323,9 +375,15 @@ function home(s) {
     (extra.translation ? '<p style="margin-top:8px"><b>' + esc(extra.translation.text) + '</b> <span class="muted">' + extra.translation.ms + ' ms · ' + esc(extra.translation.engine) + '</span></p>' : '') + '</div>' +
 
     '<div class="card"><h2>' + t('Kurulum', 'Setup') + '</h2><p class="muted">' +
-    'PS5: ' + esc(s.console ? s.console.name + ' (' + s.console.host + ')' : '-') + ' · ' +
+    (isXbox(s)
+      ? 'Xbox: ' + esc(s.xbox.selected ? s.xbox.selected.name + ' (' + s.xbox.selected.model + ')' : '-') + ' · ' +
+        t('ses: ', 'audio: ') + esc(s.xbox.audio) + ' · ' + esc(s.xbox.resolution) + ' · '
+      : 'PS5: ' + esc(s.console ? s.console.name + ' (' + s.console.host + ')' : '-') + ' · ') +
     'TV: ' + esc(s.tv ? s.tv.name + ' (' + s.tv.host + ')' : '-') + '</p>' +
-    (s.tv ? tvAppLine(s) : '') + '<div class="row">' + btn('tvRefresh', t('TV uygulamasını denetle', 'Check the TV app')) + btn('reset', t('Kurulumu sıfırla', 'Reset setup')) + '</div>' + err('tvRefresh') + err('reset') + '</div>' +
+    (s.tv ? tvAppLine(s) : '') + '<div class="row">' + btn('tvRefresh', t('TV uygulamasını denetle', 'Check the TV app')) +
+    (isXbox(s) && s.xbox.hasAccount ? btn('xboxSignOut', t('Microsoft hesabından çık', 'Sign out of Microsoft')) : '') +
+    btn('reset', t('Kurulumu sıfırla', 'Reset setup')) + '</div>' + err('tvRefresh') + err('xboxSignOut') + err('reset') +
+    (s.xbox && s.xbox.available && !s.running ? consoleKind(s) : '') + '</div>' +
     pairingOpen() +
     '<div class="card"><details id="logBox"' + (extra.logOpen ? ' open' : '') + '><summary>' + t('Günlük', 'Log') + '</summary><pre id="log"></pre></details></div>';
 }
@@ -412,9 +470,15 @@ document.addEventListener('click', function (e) {
   if (!el) return;
   if (el.dataset.pickConsole) { form.consoleHost = el.dataset.pickConsole; render(true); var pin = document.getElementById('pin'); if (pin) pin.focus(); return; }
   if (el.dataset.androidTv) { run('androidTv', 'POST', '/api/tv-app/android-tv', { host: el.dataset.androidTv }); return; }
+  if (el.dataset.kind) { run('kind', 'POST', '/api/console-kind', { kind: el.dataset.kind }); return; }
+  if (el.dataset.xboxId) { run('xboxSelect', 'POST', '/api/xbox/select', { id: el.dataset.xboxId }); return; }
   if (el.dataset.pickTv) { var tv = lists.tvs[Number(el.dataset.pickTv)]; run('pair', 'POST', '/api/pair', { name: tv.name, host: tv.host, brand: tv.brand }); return; }
   switch (el.dataset.act) {
     case 'advance': run('advance', 'POST', '/api/advance'); break;
+    case 'xboxLogin': run('xboxLogin', 'POST', '/api/xbox/login'); break;
+    case 'xboxConsoles': run('xboxConsoles', 'POST', '/api/xbox/consoles'); break;
+    case 'xboxLink': run('xboxLink', 'POST', '/api/xbox/link'); break;
+    case 'xboxSignOut': if (confirm(t('Microsoft hesabından çıkılsın mı? Xbox çevirisi durur.', 'Sign out of Microsoft? Xbox translation stops.'))) run('xboxSignOut', 'POST', '/api/xbox/signout'); break;
     case 'back': run('back', 'POST', '/api/back'); break;
     case 'psn': run('psn', 'POST', '/api/psn', { redirect: form.redirect || '' }, function () { form.redirect = ''; }); break;
     case 'psnManual': run('psnManual', 'POST', '/api/psn/manual', { accountId: form.manualAccountId || '' }, function () { form.manualAccountId = ''; }); break;
@@ -454,7 +518,7 @@ document.addEventListener('click', function (e) {
       break;
     case 'pairAccept': run('pairAccept', 'POST', '/api/tv-pairing', { code: el.dataset.code, accept: true }); break;
     case 'pairReject': run('pairReject', 'POST', '/api/tv-pairing', { code: el.dataset.code, accept: false }); break;
-    case 'reset': if (confirm(t('Kayıtlı hesap, PS5 ve TV bilgileri silinsin mi?', 'Delete the saved account, PS5 and TV?'))) run('reset', 'POST', '/api/reset'); break;
+    case 'reset': if (confirm(t('Kayıtlı hesaplar, konsol ve TV bilgileri silinsin mi?', 'Delete the saved accounts, console and TV?'))) run('reset', 'POST', '/api/reset'); break;
   }
 });
 function loadLog() {
