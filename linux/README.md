@@ -12,10 +12,16 @@ Linux'a özgü olan yalnız şunlardır:
 | Anahtar saklama | DPAPI | Yalnız sahibinin okuyabildiği dosya (`Stores.cs`) |
 | PSN girişi | WebView2 penceresi | Sony sayfası tarayıcıda açılır, dönen adres panele yapıştırılır |
 | Yerel kütüphane | `couchsubs_native.dll` (MSYS2) | `couchsubs_native.so` (aynı kaynak, dağıtımın FFmpeg'iyle) |
+| Xbox oynatıcısı | `player.html` WebView2'de | Aynı `player.html` başsız Chromium'da (Playwright); köprü (`bridge.cjs`) ve `XboxBridge.cs` ortak |
+| Microsoft girişi | WebView2/tarayıcı | Cihaz kodu panelde gösterilir, giriş telefondan yapılır |
 
 Dublaj, uygulama güncellemesi, klavye kısayolları ve Windows Güvenlik Duvarı kartı bu sürümde yoktur.
 
 ## Kurulum
+
+Ev sunucusuna SSH ile kurulum, güncelleme ve geri alma: [docs/linux-sunucu-kurulum.md](../docs/linux-sunucu-kurulum.md)
+(`./linux/deploy.sh kullanici@sunucu`). Xbox'ın Linux'taki tasarımı ve ses seçenekleri:
+[docs/linux-xbox-plan.md](../docs/linux-xbox-plan.md).
 
 Docker kurulu bir Ubuntu makinede, depo kökünde:
 
@@ -37,7 +43,9 @@ doğrudan bağlı çalışır (`network_mode: host`): PS5 araması UDP yayınıy
 Ortam değişkenleri: `COUCHSUBS_LANG` (`tr`/`en`, sunucunun hata iletileri), `COUCHSUBS_PANEL_PORT`,
 `COUCHSUBS_SERVER_PORT` (altyazı sunucusunun portu; 8787 sunucuda başka bir serviste kullanılıyorsa),
 `COUCHSUBS_AUTOSTART=1` (sunucu yeniden başlayınca çeviri kendiliğinden sürer; dinlenme modundaki PS5'i de
-uyandırdığı için varsayılan kapalıdır).
+uyandırdığı için varsayılan kapalıdır; Xbox'ta da konsolu uyandırır), `COUCHSUBS_XBOX_AUDIO` (`off` varsayılan, `alsa`,
+`strip`; Xbox uzaktan oynatırken TV'nin sesini kapatır, bkz. plan), `COUCHSUBS_XBOX_RESOLUTION` (`720` varsayılan, `1080`).
+Ortak havuz ve kullanım istatistikleri Linux sürümünde gönderilmez.
 
 **TV'ler.** LG ve Samsung panelde **TV'leri ara** ile bulunur; bulunmazsa adresi elle yazılır (TV'ye LG mi Samsung mu
 olduğu sorulur). Android TV / Google TV aranmaz: panelde **Android TV'yi seç**'e basın, sunucu ağda hata ayıklaması açık
@@ -67,4 +75,6 @@ ile `couchsubs_native.so` derlenip `windows/native/bin/` altına konur, ardında
 **English.** Headless Linux build of CouchSubs. It reuses every non-UI layer of the Windows app and adds a browser
 panel (port 8788), Tesseract text recognition and a file-based key store. Build with `./linux/build.sh`, run with
 `docker compose -f linux/compose.yml up -d`, then open `http://<server>:8788` from a device on the same network.
-The container must use host networking so it can find the PS5 and the TV.
+The container must use host networking so it can find the PS5 and the TV. Xbox home streaming runs the same
+`player.html` and `bridge.cjs` as Windows, in headless Chromium (Playwright); see `docs/linux-xbox-plan.md`. Deploying to a
+home server over SSH: `./linux/deploy.sh user@host` (`docs/linux-sunucu-kurulum.md`).
