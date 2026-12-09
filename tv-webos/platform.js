@@ -783,12 +783,102 @@
     return ' · pic ' + (mode || '?') + ' es ' + (energy || '?');
   }
 
+  // --- 4K HDMI (#1786, DENEME 0.9.142) ---
+  // LG C3 (OLED65C34LA, webOS 23, "dev 3840x2160") ve QNED86T6A: uygulamanın içindeki HDMI görüntüsü "iw 1920x1080",
+  // <video> videoWidth 1920x1080; kullanıcılar gözle kalite kaybı görüyor, uygulama kapanınca 4K'ya dönüyor. appinfo
+  // 'resolution' yalnız GRAFİK katmanıdır (LG: web uygulamalarında UHD grafik yok, en çok 1920x1080); video katmanı UHD
+  // modellerde 3840x2160'a kadar oynatır (LG "Supported App Resolution"). LG'nin mediaOption belgesinde
+  // option.adaptiveStreaming.maxWidth/maxHeight varsayılanı 1920/1080 ("içeriğin en büyük ekran ölçüsü"). TV'nin Chromium'u
+  // service/webos-external'ı uMediaServer'a (MediaPlayerUMS) verir ve <source type>'taki mediaOption'ı yük olarak taşır
+  // (webOS OSE chromium68 umediaclient_impl.cc UpdateMediaOption). Tahmin (belgelenmemiş): bu varsayılan FHD sınırı harici
+  // giriş boru hattına da FHD kaynak ayırtıyor. Deneme: UHD panelde kaynağa 3840x2160 sınırı ve htmlMediaOption
+  // useUMSMediaInfo (videoWidth'i uMediaServer'ın gerçek bilgisinden al) verilir. Görüntü bu seçenekle hiç gelmezse aynı
+  // oturumda seçeneksiz kurulur; seçeneksiz görüntü gelirse TV "seçeneği kabul etmiyor" diye saklanır (UHD_OFF_KEY).
+  // window.COUCHSUBS_HDMI_UHD === false ile kapatılır. Gerçek LG'de denenmedi.
+  var UHD_OFF_KEY = 'couchsubs.hdmiUhdOff';
+  var UHD_MEDIA_OPTION = {
+    option: { adaptiveStreaming: { maxWidth: 3840, maxHeight: 2160 } },
+    htmlMediaOption: { useUMSMediaInfo: true }
+  };
+  var uhd = { off: readFlag(UHD_OFF_KEY) ? 'saved' : '', video: null, suspect: false, probed: false, out: '' };
+
+  function uhdPanel() {
+    try {
+      var device = JSON.parse(window.PalmSystem.deviceInfo);
+      if (device.uhd === true || device.uhd === 'true') return true;
+      return Number(device.screenWidth) >= 3840 && Number(device.screenHeight) >= 2160;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function uhdWanted() {
+    if (window.COUCHSUBS_HDMI_UHD === false) return false;
+    return !uhd.off && uhdPanel();
+  }
+
+  // Seçenekli <video>'da görüntü hiç gelmedi: bu oturumda seçeneksiz kurulur. Seçeneksiz görüntü gelirse saklanır.
+  function uhdDrop(reason) {
+    if (uhd.off) return;
+    uhd.off = reason;
+    uhd.suspect = true;
+    tvLog('hdmi uhd off (' + reason + ')');
+  }
+
+  function sourceType(useUhd) {
+    var type = 'service/webos-external';
+    return useUhd ? type + ';mediaOption=' + encodeURI(JSON.stringify(UHD_MEDIA_OPTION)) : type;
+  }
+
+  // Tanı (bir kez, ilk kareden 5 sn sonra): TV'nin video çıkışı ana yuvada (MAIN) hangi ölçüyü çiziyor. Hizmet
+  // belgelenmemiş (homebrew notları: com.webos.service.videooutput/getStatus); izin yoksa "denied" yazılır.
+  function probeVideoOutput() {
+    if (uhd.probed || typeof PalmServiceBridge === 'undefined' || !uhdPanel()) return;
+    uhd.probed = true;
+    setTimeout(function () {
+      try {
+        var bridge = new PalmServiceBridge();
+        bridge.onservicecallback = function (msg) {
+          try {
+            var reply = JSON.parse(msg) || {};
+            if (reply.returnValue === false) {
+              uhd.out = 'denied' + (reply.errorCode ? ' ' + reply.errorCode : '');
+            } else {
+              var sinks = reply.video && reply.video.length ? reply.video : [];
+              var parts = [];
+              for (var i = 0; i < sinks.length; i++) {
+                var s = sinks[i] || {};
+                parts.push((s.sink || '?') + ' ' + (s.width || 0) + 'x' + (s.height || 0) + ' ' +
+                  (s.connectedSource || '-') + (s.frameRate ? ' ' + s.frameRate : '') +
+                  (s.videoInfo && s.videoInfo.hdrType ? ' ' + s.videoInfo.hdrType : ''));
+              }
+              uhd.out = parts.length ? parts.join(', ') : 'empty';
+            }
+            tvLog('tv videooutput ' + uhd.out.slice(0, 160));
+          } catch (e2) {}
+        };
+        bridge.call('luna://com.webos.service.videooutput/getStatus', '{}');
+        window.__videoOutputBridge = bridge;
+      } catch (e) {}
+    }, 5000);
+  }
+
+  function uhdText() {
+    if (!uhdPanel()) return '';
+    var text = ' · uhd ' + (window.COUCHSUBS_HDMI_UHD === false ? 'off flag' : uhd.off ? 'off ' + uhd.off :
+      uhd.video && uhd.video === hdmi.video ? 'on' : 'wait');
+    if (uhd.out) text += ' · vo ' + uhd.out.slice(0, 60);
+    return text;
+  }
+
   function buildVideo() {
     // Görüntü gelene kadar 0.9.46'daki kurulumun aynısı (ses adımları: soundSoon).
     var video = document.createElement('video');
     video.autoplay = true;
     var source = document.createElement('source');
-    source.setAttribute('type', 'service/webos-external');
+    var useUhd = uhdWanted();
+    uhd.video = useUhd ? video : null;
+    source.setAttribute('type', sourceType(useUhd));
     source.setAttribute('src', 'ext://hdmi:' + hdmi.port);
     video.appendChild(source);
 
@@ -812,7 +902,15 @@
         // HDMI katmanının durumu günlüğe (LG siyah ekran, 27 Kas): bu <video>'nun ilk karesi, ölçüsü ve kaç ms'de geldiği.
         if (!hdmi.firstFrameAt) {
           tvLog('hdmi picture ' + hdmi.port + ' ' + (video.videoWidth || 0) + 'x' + (video.videoHeight || 0) + ' rs' +
-            video.readyState + ' ' + kind + ' after ' + (nowMs() - hdmi.builtAt) + 'ms');
+            video.readyState + ' ' + kind + ' after ' + (nowMs() - hdmi.builtAt) + 'ms' +
+            (uhdPanel() ? (uhd.video === video ? ' uhd' : ' fhd') : ''));
+          // #1786: seçenekli <video>'da görüntü gelmemiş, seçeneksizde geldi: TV seçeneği kabul etmiyor, saklanır.
+          if (uhd.suspect && uhd.video !== video) {
+            uhd.suspect = false;
+            writeFlag(UHD_OFF_KEY, true);
+            tvLog('hdmi uhd off learned (' + uhd.off + ')');
+          }
+          probeVideoOutput();
         }
         if (!hdmi.firstFrameAt) hdmi.firstFrameAt = nowMs();
         hdmi.played = true;
@@ -835,6 +933,7 @@
       if (!current()) return;
       hdmi.lastError = describeError(video.error) || 'error';
       tvLog('hdmi error ' + hdmi.port + ' ' + hdmi.lastError);
+      if (uhd.video === video && !hdmi.played) uhdDrop('error');
       hdmi.onStatus('inputError');
       schedule('error');
     });
@@ -843,6 +942,11 @@
       hdmi.lastError = 'source';
       tvLog('hdmi source error ' + hdmi.port);
       hdmi.onStatus('sourceError');
+      // #1786: TV 4K seçenekli kaynak türünü kabul etmedi: beklemeden seçeneksiz kurulur.
+      if (uhd.video === video && !hdmi.played) {
+        uhdDrop('source');
+        schedule('uhd source', true, true);
+      }
     });
     // Bu olaylar çalışan görüntüde de gelebilir: tek başlarına yeniden kurdurmaz, yalnız denetimi öne çeker.
     var events = ['stalled', 'emptied', 'abort', 'ended', 'pause'];
@@ -1016,6 +1120,8 @@
     // Görüntü ses adımlarından kısa süre sonra düştü ya da bu girişte hiç gelmedi: eski yola dönülür.
     if (soundSuspect(old)) soundOff('drop ' + reason);
     else if (!hdmi.played) soundOff('nopic');
+    // #1786: 4K seçenekli <video>'da görüntü hiç gelmedi: sonraki kurulum seçeneksiz.
+    if (old && uhd.video === old && !hdmi.played) uhdDrop('nopic');
     clearTimeout(sound.timer);
     sound.timer = null;
     hdmi.video = null;
@@ -1190,6 +1296,7 @@
     if (black.known) text += ' · blk';
     if (relaunches) text += ' · rl ' + relaunches;
     if (video) text += ' · ' + audioText(video);
+    text += uhdText();
     return text;
   }
 
@@ -1397,6 +1504,11 @@
       // Yeni HDMI oturumu: öğrenilmemiş TV'nin oturum başına kurma hakkı ve öne geliş döngüsü baştan (0.9.116).
       black.sessionRebuilds = 0;
       black.resumes = [];
+      // #1786: başka girişe geçildi: o girişte görüntü gelmemesi 4K seçeneğinin suçu olmayabilir, yeni giriş yeniden dener.
+      if (port !== hdmi.port && uhd.suspect) {
+        uhd.off = '';
+        uhd.suspect = false;
+      }
       clearTimeout(hdmi.pending);
       clearTimeout(hdmi.building);
       clearTimeout(hdmi.soonTimer);

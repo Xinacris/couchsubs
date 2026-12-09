@@ -76,7 +76,9 @@ function startTv(options = {}) {
   const windowListeners = {};
   const window = {
     navigator: { userAgent: 'Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 Chrome/79.0.3945.79 Safari/537.36' },
-    PalmSystem: { deviceInfo: JSON.stringify({ platformVersion: '7.4.0', modelName: '55NANO756PA' }) },
+    // options.deviceInfo: TV'nin deviceInfo'su (#1786: 4K panel screenWidth/screenHeight 3840x2160).
+    PalmSystem: { deviceInfo: JSON.stringify(options.deviceInfo || { platformVersion: '7.4.0', modelName: '55NANO756PA' }) },
+    ...(options.uhdFlag !== undefined ? { COUCHSUBS_HDMI_UHD: options.uhdFlag } : {}),
     addEventListener: (name, fn) => { (windowListeners[name] = windowListeners[name] || []).push(fn); },
     // options.steps: varsayılan kapalı ses adımları (odak, TV sesini açma) açılır.
     ...(options.steps ? { COUCHSUBS_SOUND_STEPS: options.steps } : {}),
@@ -1265,4 +1267,70 @@ test('webOS günlüğü: görüntü modu sürekli değişse de en çok sekiz sat
     bridge.onservicecallback(JSON.stringify({ returnValue: true, settings: { pictureMode: i % 2 ? 'game' : 'hdrGame' } }));
   }
   assert.strictEqual(lines.filter((l) => /^tv picture pictureMode /.test(l)).length, 8);
+});
+
+// #1786 (DENEME 0.9.142): LG 4K panelde HDMI <video>'su 3840x2160 sınırlı mediaOption ile kurulur; TV kabul etmezse
+// seçeneksiz kurulur ve öğrenilir.
+const C3 = { platformVersion: '23.20.0', modelName: 'OLED65C34LA', screenWidth: 3840, screenHeight: 2160 };
+
+function uhdOption(type) {
+  const m = /^service\/webos-external;mediaOption=(.*)$/.exec(type || '');
+  return m ? JSON.parse(decodeURI(m[1])) : null;
+}
+
+test('webOS HDMI 4K: UHD panelde kaynak türü 3840x2160 mediaOption taşır, FHD panelde taşımaz', () => {
+  const uhdTv = startTv({ deviceInfo: C3 });
+  uhdTv.show(2);
+  const option = uhdOption(uhdTv.video.children[0].attributes.type);
+  assert.deepStrictEqual(option.option.adaptiveStreaming, { maxWidth: 3840, maxHeight: 2160 });
+  assert.strictEqual(option.htmlMediaOption.useUMSMediaInfo, true);
+  assert.strictEqual(uhdTv.video.children[0].attributes.src, 'ext://hdmi:2');
+  uhdTv.video.start();
+  assert.match(uhdTv.platform.diagnostics(), / · uhd on/);
+
+  const fhdTv = startTv();
+  fhdTv.show(2);
+  assert.strictEqual(fhdTv.video.children[0].attributes.type, 'service/webos-external');
+  fhdTv.video.start();
+  assert.doesNotMatch(fhdTv.platform.diagnostics(), /uhd/);
+
+  const flagged = startTv({ deviceInfo: C3, uhdFlag: false });
+  flagged.show(2);
+  assert.strictEqual(flagged.video.children[0].attributes.type, 'service/webos-external');
+});
+
+test('webOS HDMI 4K: seçenekli kaynak reddedilirse beklemeden seçeneksiz kurulur, görüntü gelince saklanır', () => {
+  const storage = {};
+  const tv = startTv({ deviceInfo: C3, storage });
+  tv.show(2);
+  const first = tv.video;
+  assert.ok(uhdOption(first.children[0].attributes.type));
+  first.children[0].fire('error');
+  tv.advance(1500);
+  assert.strictEqual(tv.videos.length, 2, 'seçeneksiz <video> kuruldu');
+  assert.strictEqual(tv.video.children[0].attributes.type, 'service/webos-external');
+  assert.strictEqual(storage['couchsubs.hdmiUhdOff'], undefined, 'seçeneksiz görüntü gelmeden saklanmaz');
+  tv.video.start();
+  assert.strictEqual(storage['couchsubs.hdmiUhdOff'], '1');
+  assert.match(tv.platform.diagnostics(), / · uhd off source/);
+
+  // Sonraki açılış: doğrudan seçeneksiz.
+  const again = startTv({ deviceInfo: C3, storage });
+  again.show(2);
+  assert.strictEqual(again.video.children[0].attributes.type, 'service/webos-external');
+  assert.match(again.platform.diagnostics(), / · uhd off saved/);
+});
+
+test('webOS HDMI 4K: seçenekle görüntü hiç gelmezse yeniden kurma seçeneksiz; başka girişte yeniden denenir', () => {
+  const storage = {};
+  const tv = startTv({ deviceInfo: C3, storage });
+  tv.show(2);
+  tv.advance(20000);
+  assert.ok(tv.videos.length >= 2);
+  assert.strictEqual(tv.video.children[0].attributes.type, 'service/webos-external');
+  // Bu girişte seçeneksiz de görüntü yok; uygulama başka girişe geçer: 4K yeniden denenir, saklanmadı.
+  tv.show(3);
+  assert.ok(uhdOption(tv.video.children[0].attributes.type));
+  tv.video.start();
+  assert.strictEqual(storage['couchsubs.hdmiUhdOff'], undefined);
 });
