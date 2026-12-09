@@ -10,11 +10,25 @@ services:
     # PS5 araması (UDP yayını), TV araması (SSDP) ve Remote Play akışı için ev ağına doğrudan bağlı olmalı.
     network_mode: host
     restart: unless-stopped
+    # Kapanırken açık Xbox oturumu Xbox hizmetinde kapatılır; kapatılmazsa sonraki bağlantı reddedilebilir.
+    stop_grace_period: 30s
     environment:
       # Sunucunun hata iletilerinin dili (tr ya da en); panelin dili tarayıcıyı izler.
       COUCHSUBS_LANG: tr
       # 8787 bu sunucuda başka bir serviste kullanılıyorsa altyazı sunucusunun portu (TV uygulamasına adres verilir).
       # COUCHSUBS_SERVER_PORT: "8790"
+      # Xbox oyun sesi: off (varsayılan; Xbox TV'nin sesini kapatır, ses hiçbir yerde çalmaz), alsa (sunucunun ses
+      # çıkışından; aşağıdaki devices satırını da açın), strip (deneme: Xbox'a sessiz teklif). Bkz. docs/linux-xbox-plan.md.
+      COUCHSUBS_XBOX_AUDIO: ${COUCHSUBS_XBOX_AUDIO:-off}
+      # Xbox'tan istenen çözünürlük: 720 (varsayılan, işlemciye hafif) ya da 1080.
+      COUCHSUBS_XBOX_RESOLUTION: ${COUCHSUBS_XBOX_RESOLUTION:-720}
+      # Sunucu yeniden başlayınca çeviri kendiliğinden sürsün (1). Varsayılan kapalı: açıkken konsolu (PS5/Xbox) uyandırır.
+      COUCHSUBS_AUTOSTART: ${COUCHSUBS_AUTOSTART:-0}
+    # COUCHSUBS_XBOX_AUDIO=alsa için ses aygıtı (konteyner kullanıcısı audio grubunda olmalı: group_add).
+    # devices:
+    #   - /dev/snd:/dev/snd
+    # group_add:
+    #   - audio
     volumes:
       # Hesap kimliği, PS5 ve TV anahtarları, çeviri modeli (~530 MB), günlükler.
       - couchsubs-data:/data

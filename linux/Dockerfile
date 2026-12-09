@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # CouchSubs Linux sunucusu. Depo kökünden derlenir (linux/build.sh alt modülleri hazırlayıp bunu çağırır):
 #   docker build -f linux/Dockerfile -t couchsubs-linux .
-# Aşamalar: LG TV paketi → yerel kütüphane (libchiaki + FFmpeg) → .NET yayını → çalışma imajı.
+# Aşamalar: LG TV paketi → yerel kütüphane (libchiaki + FFmpeg) → Xbox köprüsü → .NET yayını → çalışma imajı.
+# Testler: docker build -f linux/Dockerfile --target test .   (sunucuda: linux/deploy.sh --test)
 # Bütün aşamalar Ubuntu 24.04 (noble) tabanlıdır; yerel kütüphane derlendiği dağıtımın FFmpeg'ine bağlanır.
 
 # --- LG webOS TV uygulaması (.ipk); sunucu bunu geliştirici modu açık TV'ye kendisi kurar ---
@@ -35,6 +36,14 @@ RUN cmake -S windows/native -B /build -G Ninja -DCMAKE_BUILD_TYPE=Release >/dev/
  && /build/couchsubs_native_test /tmp/sample.h264 \
  && strip /build/couchsubs_native.so && ls -l /build/couchsubs_native.so
 
+# --- Xbox köprüsü (bridge.cjs + player.html/player.js); Windows'la aynı kaynak ve kilit dosyası ---
+FROM node:22-slim AS xbox
+WORKDIR /src/windows/xbox-bridge
+COPY windows/xbox-bridge/package.json windows/xbox-bridge/package-lock.json ./
+RUN npm ci --no-audit --no-fund >/dev/null
+COPY windows/xbox-bridge ./
+RUN npm run build >/dev/null && ls dist/bridge.cjs dist/player.html dist/player.js
+
 # --- .NET uygulaması ---
 FROM mcr.microsoft.com/dotnet/sdk:10.0-noble AS app
 ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
@@ -48,8 +57,18 @@ COPY linux/CouchSubs.Linux linux/CouchSubs.Linux
 COPY --from=tv /src/dist/tv-app dist/tv-app
 COPY --from=androidtv /out/tv-app dist/tv-app
 COPY --from=native /build/couchsubs_native.so windows/native/bin/couchsubs_native.so
+COPY --from=xbox /src/windows/xbox-bridge/dist windows/xbox-bridge/dist
 RUN dotnet publish linux/CouchSubs.Linux -c Release -o /app --nologo -v q \
- && ls /app/couchsubs_native.so /app/tv-app/*.ipk
+ && ls /app/couchsubs_native.so /app/tv-app/*.ipk /app/xbox-bridge/bridge.cjs /app/xbox-bridge/player.html /app/.playwright/node/*/node
+
+# --- Testler (sunucuyla aynı ortam): yazı tanıma, Leptonica ve başsız Chromium kurulu; Xbox oynatıcı testi de çalışır ---
+FROM app AS test
+RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+      libtesseract5 tesseract-ocr-eng >/dev/null \
+ && dotnet /app/couchsubs.dll --install-browser --with-deps >/dev/null
+COPY linux/CouchSubs.Linux.Tests linux/CouchSubs.Linux.Tests
+RUN ln -sf /app/.playwright/node/*/node /usr/local/bin/node \
+ && dotnet test linux/CouchSubs.Linux.Tests -c Release --nologo -v q
 
 # --- Çalışma imajı ---
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble
@@ -59,10 +78,18 @@ RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq 
       libtesseract5 tesseract-ocr-eng openssh-client ca-certificates >/dev/null \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=app /app /app
+# Xbox: köprü (bridge.cjs) Playwright'ın getirdiği Node ile çalışır (ayrı Node kurulmaz); oynatıcı için başsız Chromium
+# (Playwright'ın bu sürüme uyan "headless shell" derlemesi) ve sistem kitaplıkları. Tarayıcı profili her bağlantıda
+# geçici klasörde açılır, kapanınca silinir.
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+RUN ln -s /app/.playwright/node/*/node /usr/local/bin/node && node --version \
+ && dotnet /app/couchsubs.dll --install-browser --with-deps >/dev/null \
+ && rm -rf /var/lib/apt/lists/* /root/.local/share/CouchSubs && ls /ms-playwright
 # Eksik bir paylaşımlı kütüphane derleme sırasında yakalansın (çalışırken "PS5 kütüphanesi yok" demesin).
 RUN if ldd /app/couchsubs_native.so | grep "not found"; then exit 1; fi \
  && mkdir -p /data && chown "$APP_UID" /data
 # OMP_THREAD_LIMIT: Tesseract'ın OpenMP iş parçacıkları kısa satırlarda hız kazandırmaz, işlemciyi doldurur.
+# COUCHSUBS_XBOX_AUDIO: off (varsayılan) | alsa | strip; COUCHSUBS_XBOX_RESOLUTION: 720 (varsayılan) | 1080.
 ENV COUCHSUBS_DATA=/data \
     HOME=/data \
     OMP_THREAD_LIMIT=1

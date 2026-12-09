@@ -33,9 +33,10 @@ public static class Program
         if (args is ["--read-raw", var file, var width, var height, ..])
             return await Diagnostics.ReadRawAsync(file, int.Parse(width), int.Parse(height), args.Contains("--translate"));
 
-        // İmaj derlenirken: Xbox oynatıcısının başsız Chromium'u (Playwright'ın bu sürüme uyan derlemesi). couchsubs --install-browser
-        if (args is ["--install-browser", ..])
-            return Microsoft.Playwright.Program.Main(["install", "--only-shell", "chromium"]);
+        // İmaj derlenirken: Xbox oynatıcısının başsız Chromium'u (Playwright'ın bu sürüme uyan derlemesi).
+        // couchsubs --install-browser [--with-deps]   (--with-deps: sistem kitaplıkları da apt ile, root gerekir)
+        if (args is ["--install-browser", .. var rest])
+            return Microsoft.Playwright.Program.Main(["install", .. rest, "--only-shell", "chromium"]);
 
         // Xbox: ses kipi, istenen çözünürlük ve köprünün ön yüklemesi (LinuxServices'ten önce).
         Xbox.LinuxXbox.Configure();
