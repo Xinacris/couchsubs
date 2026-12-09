@@ -41,6 +41,17 @@
 
   <ItemGroup>
     <PackageReference Include="Anthropic" Version="13.8.0" />
+    <!-- Xbox oynatıcı sayfası (player.html) başsız Chromium'da (docs/linux-xbox-plan.md). -->
+    <PackageReference Include="Microsoft.Playwright" Version="1.65.2" />
+  </ItemGroup>
+
+  <!-- Xbox: Windows'la ortak köprü istemcisi (XboxBridge, XboxService) kopyalanmaz, bağlantıyla derlenir; oturumu
+       Xbox/LinuxXbox.cs verir. Köprünün kendisi (bridge.cjs, player.html, player.js) windows/xbox-bridge'te
+       `npm ci && npm run build` ile dist/'e çıkar (Dockerfile'daki xbox aşaması). -->
+  <ItemGroup>
+    <Compile Include="..\..\windows\src\CouchSubs.App\Services\XboxBridge.cs" Link="Xbox\Shared\XboxBridge.cs" />
+    <None Include="Xbox\xbox-resolution.cjs" Link="xbox-bridge\xbox-resolution.cjs" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\windows\xbox-bridge\dist\**\*" Link="xbox-bridge\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

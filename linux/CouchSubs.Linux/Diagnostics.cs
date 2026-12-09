@@ -27,7 +27,8 @@ internal static class RemotePlayDiagnostics
         RemotePlayLog.MessageLogged += line =>
         {
             Lines.TryAdd($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {line}");
-            if (!line.StartsWith("[chiaki info]", StringComparison.Ordinal)) Log.Write("ps5", line);
+            if (line.StartsWith("[Xbox] ", StringComparison.Ordinal)) Log.Write("xbox", line["[Xbox] ".Length..]);
+            else if (!line.StartsWith("[chiaki info]", StringComparison.Ordinal)) Log.Write("ps5", line);
         };
         new Thread(WriteLoop) { IsBackground = true, Name = "remoteplay.log" }.Start();
     }

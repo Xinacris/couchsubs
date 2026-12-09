@@ -15,9 +15,25 @@ namespace CouchSubs.Linux;
 /// <c>LiveServices</c> ile aynı katmanları kullanır; farkı yazı tanımanın Tesseract olması ve dublaj, güncelleme,
 /// güvenlik duvarı gibi Windows'a özgü parçaların bulunmamasıdır.
 /// </summary>
-public sealed class LinuxServices : IAppServices
+public sealed class LinuxServices : IAppServices, IDisposable
 {
     public ITranslationModel Translation { get; } = new MarianModel();
+
+    /// <summary>
+    /// Xbox ev yayını (Linux/Xbox, docs/linux-xbox-plan.md): Windows'la ortak XboxService (bridge.cjs + Node), oynatıcı
+    /// başsız Chromium'da. Köprü dosyaları imajda yoksa null: panelde Xbox seçeneği görünmez.
+    /// </summary>
+    public IXboxService? Xbox { get; } = Linux.Xbox.LinuxXbox.Available ? new CouchSubs.App.Services.XboxService() : null;
+
+    /// <summary>Konsola bağlanmayan görüntü kaynakları (ileride yakalama kartı); bkz. <see cref="CaptureSources"/>.</summary>
+    public CaptureSources Captures { get; } = new();
+
+    public IReadOnlyList<WindowCaptureTarget> CaptureWindows() => Captures.Targets();
+
+    public IStreamSession MakeCaptureWindowStream(WindowCaptureTarget target) => Captures.Open(target);
+
+    /// <summary>Sunucu kapanıyor: açık Xbox oturumu Xbox hizmetinde kapatılır (XboxBridge "shutdown"), köprü durur.</summary>
+    public void Dispose() => (Xbox as IDisposable)?.Dispose();
 
     // Paneldeki çevrimiçi çeviri anahtarı Claude (sk-ant-…) ya da DeepL olabilir.
     public ITextTranslator? MakeOnlineTranslator(string key, ITextTranslator? fallback) =>

@@ -33,6 +33,13 @@ public static class Program
         if (args is ["--read-raw", var file, var width, var height, ..])
             return await Diagnostics.ReadRawAsync(file, int.Parse(width), int.Parse(height), args.Contains("--translate"));
 
+        // İmaj derlenirken: Xbox oynatıcısının başsız Chromium'u (Playwright'ın bu sürüme uyan derlemesi). couchsubs --install-browser
+        if (args is ["--install-browser", ..])
+            return Microsoft.Playwright.Program.Main(["install", "--only-shell", "chromium"]);
+
+        // Xbox: ses kipi, istenen çözünürlük ve köprünün ön yüklemesi (LinuxServices'ten önce).
+        Xbox.LinuxXbox.Configure();
+
         RemotePlayDiagnostics.Start();
         var ui = new UiThread();
         var services = new LinuxServices();
@@ -46,12 +53,18 @@ public static class Program
         builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
         var app = builder.Build();
         Panel.Map(app, controller, services, ui);
-        app.Lifetime.ApplicationStopping.Register(() => ui.Run(controller.Dispose).Wait(TimeSpan.FromSeconds(5)));
+        app.Lifetime.ApplicationStopping.Register(() =>
+        {
+            ui.Run(controller.Dispose).Wait(TimeSpan.FromSeconds(5));
+            // Açık Xbox oturumu Xbox hizmetinde kapatılır (kapatılmazsa sonraki bağlantı reddedilir).
+            services.Dispose();
+        });
 
         Log.Write("panel", $"CouchSubs {Version} hazır. Panel: http://{AppController.LocalAddress("192.168.1.1") ?? "localhost"}:{port}");
         Log.Write("panel", $"Veri klasörü: {AppPaths.Data} · PS5 kütüphanesi: {(Diagnostics.NativeAvailable ? "var" : "YOK")} · " +
                            $"yazı tanıma: {(TesseractReader.HasLanguage("en") ? "var" : "YOK")} · LG paketi: {services.BundledTvAppVersion ?? "YOK"} · " +
-                           $"Android TV paketi: {services.BundledApp(TvBrand.AndroidTv)?.Version ?? "YOK"}");
+                           $"Android TV paketi: {services.BundledApp(TvBrand.AndroidTv)?.Version ?? "YOK"} · " +
+                           $"Xbox: {(services.Xbox is null ? "YOK" : $"var (ses {Xbox.LinuxXbox.Options.Audio.ToString().ToLowerInvariant()}, {Xbox.LinuxXbox.Options.StreamWidth}x{Xbox.LinuxXbox.Options.StreamHeight})")}");
 
         // Sunucu yeniden başladığında çeviri kendiliğinden sürsün istenirse. Varsayılan kapalı: açıkken dinlenme
         // modundaki PS5'i de uyandırır.
@@ -84,10 +97,12 @@ internal static class Panel
     public static void Map(WebApplication app, AppController controller, LinuxServices services, UiThread ui)
     {
         var pairing = new TvPairingPrompt(controller);
+        var xbox = new Xbox.XboxPanel(controller);
+        Xbox.XboxPanel.Map(app, xbox, ui);
         app.MapGet("/", () => Results.Content(Resource("panel.html"), "text/html; charset=utf-8"));
         app.MapGet("/logo.svg", () => Results.Content(Resource("logo.svg"), "image/svg+xml"));
 
-        app.MapGet("/api/state", () => ui.Run(() => State(controller, services, pairing)));
+        app.MapGet("/api/state", () => ui.Run(() => State(controller, services, pairing, xbox)));
         app.MapGet("/api/log", () => new { lines = Log.Tail() });
 
         // --- Kurulum sihirbazı ---
@@ -166,8 +181,9 @@ internal static class Panel
         }));
     }
 
-    private static object State(AppController c, LinuxServices services, TvPairingPrompt pairing) => new
+    private static object State(AppController c, LinuxServices services, TvPairingPrompt pairing, Xbox.XboxPanel xbox) => new
     {
+        xbox = xbox.State(),
         tvPairingCode = pairing.Code,
         version = Program.Version,
         language = Program.Text.Language,
@@ -229,9 +245,9 @@ internal static class Panel
             throw new InvalidOperationException(Program.Text["This is not a valid account ID. It is 12 characters in base64, e.g. AbCdEfGhIjk=."]);
     }
 
-    private static Task<IResult> Act(UiThread ui, Action work) => Act(ui, () => { work(); return Task.CompletedTask; });
+    internal static Task<IResult> Act(UiThread ui, Action work) => Act(ui, () => { work(); return Task.CompletedTask; });
 
-    private static async Task<IResult> Act(UiThread ui, Func<Task> work)
+    internal static async Task<IResult> Act(UiThread ui, Func<Task> work)
     {
         try
         {
