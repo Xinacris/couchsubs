@@ -72,10 +72,10 @@ RUN ln -sf /app/.playwright/node/*/node /usr/local/bin/node \
 
 # --- Çalışma imajı ---
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble
-# FFmpeg ve libchiaki'nin çalışma zamanı kütüphaneleri, Tesseract (yazı tanıma) ve ssh-keygen (LG geliştirici anahtarı).
+# FFmpeg ve libchiaki'nin çalışma zamanı kütüphaneleri, Tesseract (yazı tanıma), ssh-keygen (LG geliştirici anahtarı) ve libatomic (Xbox köprüsünün Node'u).
 RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
       libavcodec60 libswscale7 libavutil58 libjson-c5 libminiupnpc17 libevent-2.1-7t64 libevent-pthreads-2.1-7t64 libssl3t64 zlib1g \
-      libtesseract5 tesseract-ocr-eng openssh-client ca-certificates >/dev/null \
+      libtesseract5 tesseract-ocr-eng openssh-client ca-certificates libatomic1 >/dev/null \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=app /app /app
 # Xbox oynatıcısının bu sunucudaki CPU/bellek ölçümü: docker exec couchsubs node /app/xbox-bench.cjs 720 30
