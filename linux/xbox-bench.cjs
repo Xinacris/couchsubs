@@ -69,6 +69,7 @@ function browserPid(marker) {
       g.fillStyle = '#fff'; g.font = `${Math.round(height / 18)}px sans-serif`; g.fillText('We need to get out of here before sunrise ' + n, width * 0.1, height * 0.88);
     }, 16);
     window.pc = new RTCPeerConnection();
+    window.gathered = new Promise(resolve => { const list = []; pc.onicecandidate = e => e.candidate ? list.push(e.candidate.toJSON()) : resolve(list); });
     const track = canvas.captureStream(60).getVideoTracks()[0];
     track.contentHint = 'motion';
     const transceiver = pc.addTransceiver(track, { direction: 'sendonly' });
@@ -83,6 +84,7 @@ function browserPid(marker) {
 
   await rx.evaluate(() => {
     window.pc = new RTCPeerConnection();
+    window.gathered = new Promise(resolve => { const list = []; pc.onicecandidate = e => e.candidate ? list.push(e.candidate.toJSON()) : resolve(list); });
     const video = document.createElement('video');
     video.muted = true; video.autoplay = true; document.body.append(video);
     pc.ontrack = e => { video.srcObject = new MediaStream([e.track]); video.play(); };
@@ -107,10 +109,9 @@ function browserPid(marker) {
     }, 100);
   });
 
+  // Adaylar teklif/yanıttan önce kurulan dinleyiciyle toplanır: tek .local adayı hızlı sunucuda dinleyici kurulmadan biterdi.
   const exchange = async (from, to) => {
-    for (const c of await from.evaluate(() => new Promise(resolve => {
-      const list = []; pc.onicecandidate = e => e.candidate ? list.push(e.candidate.toJSON()) : resolve(list);
-    }))) await to.evaluate(c => pc.addIceCandidate(c), c);
+    for (const c of await from.evaluate(() => gathered)) await to.evaluate(c => pc.addIceCandidate(c), c);
   };
   const offer = await tx.evaluate(async () => { await pc.setLocalDescription(); return pc.localDescription.toJSON(); });
   const txIce = exchange(tx, rx);

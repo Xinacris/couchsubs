@@ -10,6 +10,8 @@ services:
     # PS5 araması (UDP yayını), TV araması (SSDP) ve Remote Play akışı için ev ağına doğrudan bağlı olmalı.
     network_mode: host
     restart: unless-stopped
+    # Konteynerde PID 1 dotnet olmasın: kapanan başsız Chromium'un alt süreçleri toplanır (yoksa zombi olarak birikir).
+    init: true
     # Kapanırken açık Xbox oturumu Xbox hizmetinde kapatılır; kapatılmazsa sonraki bağlantı reddedilebilir.
     stop_grace_period: 30s
     environment:
