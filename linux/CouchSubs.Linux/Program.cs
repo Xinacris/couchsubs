@@ -94,6 +94,7 @@ internal static class Panel
     private sealed record TextRequest(string Text);
     private sealed record SettingsRequest(CropRegion? Region, SubtitleStyle? Style, bool? OnlineTranslation);
     private sealed record TvPairingRequest(string Code, bool Accept);
+    private sealed record HdmiRequest(int Input, bool Confirmed);
 
     public static void Map(WebApplication app, AppController controller, LinuxServices services, UiThread ui)
     {
@@ -129,6 +130,8 @@ internal static class Panel
         app.MapPost("/api/tv-app/android-tv", (HostRequest body) => Act(ui, () => controller.ChooseAndroidTvAsync(body.Host.Trim())));
         app.MapPost("/api/model/download", () => Act(ui, controller.StartModelDownload));
         app.MapPost("/api/test-subtitle", () => Act(ui, controller.SendTestSubtitle));
+        // Kurulumun TV Girişi adımı: giriş TV'de denenir (Confirmed false) ya da onaylanıp kaydedilir (Windows HdmiStep ile aynı).
+        app.MapPost("/api/hdmi", (HdmiRequest body) => Act(ui, () => controller.TryHdmiInput(body.Input, body.Confirmed)));
         app.MapPost("/api/reset", () => Act(ui, controller.ResetSetup));
 
         // --- TV eşleştirme onayı (güncel TV uygulamaları anahtarı yalnız kullanıcı onayıyla alır) ---

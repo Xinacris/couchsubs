@@ -114,7 +114,7 @@ function input(id, label, attrs) {
   return '<label for="' + id + '">' + esc(label) + '</label><input type="text" id="' + id + '" value="' + esc(form[id] || '') + '" ' + (attrs || '') + '>';
 }
 
-var STEPS = ['Welcome', 'SecondAccount', 'PsnLogin', 'Console', 'Tv', 'Translation', 'Test'];
+var STEPS = ['Welcome', 'SecondAccount', 'PsnLogin', 'Console', 'Tv', 'Hdmi', 'Translation', 'Test'];
 
 function wizard(s) {
   var body = '';
@@ -198,6 +198,23 @@ function wizard(s) {
         '<div class="row">' + btn('pairAndroid', t('Android TV\'yi seç', 'Choose Android TV')) + '</div>' + err('pairAndroid') + '</div>' +
         (s.tv ? tvApp(s) : '') + pairingOpen();
       break;
+    case 'Hdmi':
+      // TV Girişi (Windows HdmiStep): giriş TV'de açılır; oyun görüntüsü görülünce onaylanır ve kaydedilir.
+      var console_ = isXbox(s) ? 'Xbox' : 'PS5', saved = s.settings && s.settings.style && s.settings.style.hdmiInput, trying = form.hdmiTrying || saved || 0;
+      body = '<h1>' + t(console_ + ' TV\'nin Hangi Girişine Takılı?', 'Which TV Input Is the ' + console_ + ' Plugged Into?') + '</h1>' +
+        '<p>' + t('CouchSubs, altyazıyı oyunun üstünde göstermek için TV\'de bu girişi açar. Yanlış giriş seçilirse ekran siyah kalır.',
+                  'CouchSubs opens this input on the TV to show subtitles over the game. If the wrong input is chosen, the screen stays black.') + '</p>' +
+        '<div class="card"><div class="row">' + [1, 2, 3, 4].map(function (n) {
+          return '<button data-hdmi="' + n + '" class="' + (n === trying ? 'primary' : '') + '"' + (busy.hdmi ? ' disabled' : '') + '>HDMI ' + n + '</button>';
+        }).join('') + '</div>' +
+        '<div class="row" style="margin-top:12px">' + btn('hdmiAuto', t('Bilmiyorum, Sırayla Dene', 'I Don\'t Know, Try Them in Turn')) + '</div>' +
+        '<p class="muted">' + t('Nereden Anlarım? ' + console_ + ' kablosunun takılı olduğu yuvanın yanında TV\'nin arkasında numarası yazar. ' + console_ + ' bir ses sistemine (soundbar, amfi) takılıysa ses sisteminin TV\'ye bağlı olduğu girişi seçin.',
+                                'How Do I Tell? The number is printed on the back of the TV next to the port the ' + console_ + ' cable is plugged into. If the ' + console_ + ' is plugged into a sound system (soundbar, amplifier), choose the input the sound system is connected to.') + '</p>' + err('hdmi') + '</div>' +
+        (trying ? '<div class="card"><h2>' + t('TV\'de Oyun Görüntüsünü Görüyor musunuz?', 'Do You See the Game Picture on the TV?') + ' (HDMI ' + trying + ')</h2>' +
+          '<div class="row">' + btn('hdmiYes', t('Evet', 'Yes'), 'primary') + btn('hdmiNext', t('Hayır, Sonraki Giriş', 'No, Next Input')) + '</div>' +
+          '<p class="' + (saved === trying ? 'ok' : 'muted') + '">' + (saved === trying ? t('HDMI ' + trying + ' kaydedildi.', 'HDMI ' + trying + ' saved.') : t('Devam etmek için görüntüyü onaylayın.', 'Confirm the picture to continue.')) + '</p>' +
+          '<p class="muted">' + t('Seçim hatırlanır. Daha sonra Ayarlar › Cihazlar\'dan değiştirebilirsiniz.', 'The choice is remembered. You can change it later in Settings › Devices.') + '</p></div>' : '');
+      break;
     case 'Translation':
       body = '<h1>' + t('Çeviri modeli', 'Translation model') + '</h1>' +
         '<p>' + t('Çeviri bu sunucuda yapılır; altyazılar internete gönderilmez. Model bir kez indirilir (yaklaşık 530 MB).',
@@ -214,6 +231,8 @@ function wizard(s) {
   }
   // Xbox'ta ikinci hesap adımı yoktur (denetleyici atlar).
   var steps = isXbox(s) ? STEPS.filter(function (x) { return x !== 'SecondAccount'; }) : STEPS, index = steps.indexOf(s.step);
+  // Koşullu adımları (TV Girişi gibi) sunucu bilir; adım numarası varsa o kullanılır.
+  if (s.stepNumber && s.stepCount) { steps = { length: s.stepCount }; index = s.stepNumber - 1; }
   return '<div class="progress" role="progressbar" aria-valuemin="1" aria-valuemax="' + steps.length + '" aria-valuenow="' + (index + 1) + '"><div style="width:' + ((index + 1) / steps.length * 100) + '%"></div></div>' +
     body + '<div class="row end">' +
     (index > 0 ? btn('back', t('Geri', 'Back')) : '<span></span>') +
@@ -471,10 +490,14 @@ document.addEventListener('click', function (e) {
   if (el.dataset.pickConsole) { form.consoleHost = el.dataset.pickConsole; render(true); var pin = document.getElementById('pin'); if (pin) pin.focus(); return; }
   if (el.dataset.androidTv) { run('androidTv', 'POST', '/api/tv-app/android-tv', { host: el.dataset.androidTv }); return; }
   if (el.dataset.kind) { run('kind', 'POST', '/api/console-kind', { kind: el.dataset.kind }); return; }
+  if (el.dataset.hdmi) { form.hdmiTrying = Number(el.dataset.hdmi); run('hdmi', 'POST', '/api/hdmi', { input: form.hdmiTrying, confirmed: false }); return; }
   if (el.dataset.xboxId) { run('xboxSelect', 'POST', '/api/xbox/select', { id: el.dataset.xboxId }); return; }
   if (el.dataset.pickTv) { var tv = lists.tvs[Number(el.dataset.pickTv)]; run('pair', 'POST', '/api/pair', { name: tv.name, host: tv.host, brand: tv.brand }); return; }
   switch (el.dataset.act) {
     case 'advance': run('advance', 'POST', '/api/advance'); break;
+    case 'hdmiAuto': form.hdmiTrying = 1; run('hdmi', 'POST', '/api/hdmi', { input: 1, confirmed: false }); break;
+    case 'hdmiNext': form.hdmiTrying = (form.hdmiTrying || 0) % 4 + 1; run('hdmi', 'POST', '/api/hdmi', { input: form.hdmiTrying, confirmed: false }); break;
+    case 'hdmiYes': run('hdmi', 'POST', '/api/hdmi', { input: form.hdmiTrying || (state && state.settings && state.settings.style && state.settings.style.hdmiInput) || 1, confirmed: true }); break;
     case 'xboxLogin': run('xboxLogin', 'POST', '/api/xbox/login'); break;
     case 'xboxConsoles': run('xboxConsoles', 'POST', '/api/xbox/consoles'); break;
     case 'xboxLink': run('xboxLink', 'POST', '/api/xbox/link'); break;
