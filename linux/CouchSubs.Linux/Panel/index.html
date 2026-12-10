@@ -9,72 +9,218 @@
 <title>CouchSubs</title>
 <link rel="icon" href="/logo.svg">
 <style>
+  /* design/tokens.json (sürüm 4) ve docs/TASARIM.md: düz yüzey, tek vurgu (altyazı sarısı), beş yazı boyu 28/22/17/15/13,
+     köşeler 16/12/8/6, boşluk 24/12/16. Parıltı, degrade, renkli gölge yok. */
   :root {
-    --background: #F6F4EF; --surface: #FFFFFF; --border: #E2DED4; --text: #17181B; --text2: #5B5954;
-    --accent: #F5B83D; --on-accent: #17181B; --accent-text: #7E5300; --accent-soft: #FBEBC8;
-    --success: #256B43; --warning: #9A4A08; --danger: #B3261E; --on-danger: #FFFFFF;
+    color-scheme: light dark;
+    --background: #F6F4EF; --surface: #FFFFFF; --surface2: #EFECE5; --tile-border: #E8E4DA; --border: #E2DED4;
+    --text: #17181B; --text2: #5B5954;
+    --accent: #F5B83D; --accent-hi: #FFCF6B; --on-accent: #17181B; --accent-text: #7E5300; --accent-soft: #FBEBC8;
+    --success: #256B43; --success-soft: #DDEFE4; --warning: #9A4A08;
+    --danger: #B3261E; --danger-soft: #F9E3E1; --danger-border: #E8B4AF;
+    /* TV ekranı: canlı altyazı karosu her temada koyu, altyazı TV'deki gibi sarı. */
+    --screen: #141518; --screen-border: #2C2E32; --screen-text: #A9A59C;
+    --edge: 24px; --gap: 12px; --tile: 16px;
+    --r-card: 16px; --r-control: 12px; --r-inner: 8px; --r-tag: 6px;
+    --control: 40px; --control-large: 44px; --action: 52px;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --background: #141518; --surface: #1E2024; --border: #30333A; --text: #F3EEE4; --text2: #A9A59C;
-      --accent-text: #F5B83D; --accent-soft: #3A3020;
-      --success: #62C990; --warning: #F2A55A; --danger: #F28B82; --on-danger: #17181B;
+      --background: #141518; --surface: #1C1E23; --surface2: #25282F; --tile-border: #2C2E32; --border: #30333A;
+      --text: #F3EEE4; --text2: #A9A59C; --accent-text: #F5B83D; --accent-soft: #3A3020;
+      --success: #62C990; --success-soft: #263632; --warning: #F2A55A;
+      --danger: #F28B82; --danger-soft: #2F2325; --danger-border: #623E3D;
+      --screen: #0E0F11; --screen-border: #30333A;
     }
   }
+  /* Telefonda denetimler bilerek büyük (TASARIM.md: düğme 52, küçük düğme 44, kenar 20). */
+  @media (max-width: 599px) { :root { --edge: 20px; --control: 44px; --control-large: 52px; } }
+
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--background); color: var(--text); font: 15px/1.35 system-ui, "Segoe UI", Roboto, sans-serif; }
-  main { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
-  header { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
-  header img { width: 40px; height: 40px; border-radius: 10px; }
-  header .name { font-size: 17px; font-weight: 600; }
-  header .meta { margin-left: auto; color: var(--text2); font-size: 12px; }
-  h1 { font-size: 30px; font-weight: 600; line-height: 1.15; margin: 0 0 8px; }
-  h2 { font-size: 17px; font-weight: 600; margin: 0 0 8px; }
-  p { margin: 0 0 12px; }
-  .muted { color: var(--text2); font-size: 14px; }
-  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin: 16px 0; }
-  .progress { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; margin: 0 0 24px; }
-  .progress > div { height: 100%; background: var(--accent); transition: width .2s; }
-  button, .button { font: inherit; font-size: 15px; font-weight: 600; min-height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--border);
-    background: var(--surface); color: var(--text); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
-  button.primary, .button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-  .row.end button { min-height: 44px; }
-  button.big { min-height: 52px; width: 100%; font-size: 17px; }
-  button.danger { background: var(--danger); color: var(--on-danger); border-color: var(--danger); }
-  button:disabled { opacity: .5; cursor: default; }
-  button:focus-visible, .button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .row.end { justify-content: space-between; margin-top: 24px; }
-  label { display: block; font-size: 14px; color: var(--text2); margin: 12px 0 4px; }
-  input[type=text], select { font: inherit; width: 100%; min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border);
-    background: var(--background); color: var(--text); }
-  input.code { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 2px; }
-  input.mono { font-family: ui-monospace, Consolas, monospace; }
-  input[type=range] { width: 100%; accent-color: var(--accent); }
-  ol { padding-left: 20px; margin: 0 0 12px; } li { margin-bottom: 6px; }
-  .error { color: var(--danger); margin: 12px 0 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--background); color: var(--text);
+    font: 15px/1.4 system-ui, -apple-system, "Segoe UI Variable", "Segoe UI", Roboto, "Noto Sans", sans-serif;
+    font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+  a { color: var(--accent-text); }
+  main { max-width: 1088px; margin: 0 auto; padding: 0 var(--edge) 48px; }
+
+  header.top { display: flex; align-items: center; gap: var(--gap); min-height: 72px; }
+  header.top img { width: 36px; height: 36px; border-radius: var(--r-inner); }
+  header.top .name { font-size: 22px; font-weight: 600; }
+  header.top .meta { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--text2); font-size: 13px; font-weight: 500; }
+  header.top .meta b { color: var(--text); font-weight: 600; }
+
+  h1 { font-size: 28px; font-weight: 600; line-height: 1.2; margin: 0 0 4px; text-wrap: balance; }
+  h2 { font-size: 17px; font-weight: 600; line-height: 1.3; margin: 0 0 8px; }
+  p { margin: 0 0 12px; max-width: 68ch; }
+  .lead { color: var(--text2); margin-bottom: var(--edge); }
+  .muted { color: var(--text2); font-size: 13px; font-weight: 500; line-height: 1.4; }
+  .error { color: var(--danger); font-size: 13px; font-weight: 500; margin: 12px 0 0; }
   .ok { color: var(--success); font-weight: 600; }
   .warn { color: var(--warning); }
-  .list button { width: 100%; justify-content: space-between; margin-bottom: 8px; font-weight: 400; }
+  .ok::before { content: "✓ "; }
+
+  .card { background: var(--surface); border: 1px solid var(--tile-border); border-radius: var(--r-card); padding: var(--tile); margin: 0 0 var(--gap); }
+  .card > :last-child, .card > details > :last-child { margin-bottom: 0; }
+  .card.active { border-color: var(--accent); }
+  .stack > * + * { margin-top: var(--gap); }
+
+  /* Düğmeler: birincil (tek), ikincil, tehlikeli, hayalet; her birinin üzerine gelme, basma ve odak durumu var. */
+  button, .button { font: inherit; font-size: 15px; font-weight: 600; min-height: var(--control); padding: 0 var(--tile); border-radius: var(--r-control);
+    border: 1px solid var(--border); background: var(--surface2); color: var(--text); cursor: pointer; display: inline-flex; align-items: center;
+    justify-content: center; gap: 8px; text-decoration: none; text-align: center; transition: background-color .12s, border-color .12s, transform .08s; }
+  button:hover, .button:hover { background: var(--border); }
+  button:active:not(:disabled), .button:active { transform: scale(.97); }
+  button.primary, .button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  button.primary:hover, .button.primary:hover { background: var(--accent-hi); border-color: var(--accent-hi); }
+  button.primary:disabled { background: var(--surface2); border-color: var(--border); color: var(--text2); opacity: 1; }
+  button.danger { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
+  button.danger:hover { border-color: var(--danger-border); background: var(--danger-soft); }
+  button.ghost { background: transparent; border-color: transparent; color: var(--accent-text); padding: 0 12px; }
+  button.ghost:hover { background: var(--surface2); }
+  .row > .ghost:first-child { margin-left: -12px; }
+  button.big { min-height: var(--action); width: 100%; font-size: 17px; }
+  button:disabled { opacity: .4; cursor: default; }
+  button:focus-visible, .button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible {
+    outline: 2px solid var(--accent-text); outline-offset: 2px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: var(--gap); }
+  .row:first-child { margin-top: 0; }
+
+  /* Alanlar */
+  label { display: block; font-size: 13px; font-weight: 500; color: var(--text2); margin: var(--gap) 0 6px; }
+  input[type=text], input[type=password], select { font: inherit; width: 100%; min-height: var(--control); padding: 0 12px; border-radius: var(--r-control);
+    border: 1px solid var(--border); background: var(--surface2); color: var(--text); }
+  input[type=text]:focus, input[type=password]:focus, select:focus { border-color: var(--accent); outline: none; }
+  select { appearance: none; padding-right: 36px; cursor: pointer;
+    background-image: linear-gradient(45deg, transparent 50%, var(--text2) 50%), linear-gradient(135deg, var(--text2) 50%, transparent 50%);
+    background-position: right 18px center, right 13px center; background-size: 5px 5px; background-repeat: no-repeat; }
+  input.code { min-height: var(--action); font-size: 22px; font-weight: 600; letter-spacing: 2px; }
+  input.mono { font-family: ui-monospace, "SF Mono", Consolas, monospace; }
+
+  /* Kaydırıcı: 8 ray, dolu kısım sarı, düz 24 tutamaç */
+  input[type=range] { width: 100%; height: 24px; margin: 0; accent-color: var(--accent); background: transparent; }
+  .sliders { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--tile); }
+  .sliders label { display: flex; justify-content: space-between; }
+  .sliders label span { color: var(--text); font-weight: 600; }
+
+  /* Bölmeli seçim: ray, seçili parça yükseltilmiş zemin + ince sarı çerçeve */
+  .segmented { display: flex; gap: 4px; padding: 4px; background: var(--surface2); border-radius: var(--r-control); }
+  .segmented button { flex: 1; min-height: calc(var(--control) - 8px); border: 1px solid transparent; background: transparent; border-radius: var(--r-inner);
+    font-weight: 500; color: var(--text2); padding: 0 8px; }
+  .segmented button:hover { background: var(--border); }
+  .segmented button[aria-pressed=true] { background: var(--surface); color: var(--text); font-weight: 600; border-color: var(--accent); opacity: 1; }
+
+  /* Anahtar (açık/kapalı ayar) */
+  .switch-row { display: flex; align-items: center; justify-content: space-between; gap: var(--tile); min-height: var(--control); width: 100%;
+    background: transparent; border: 0; padding: 0; font-weight: 400; text-align: left; }
+  .switch-row:hover { background: transparent; }
+  .switch-row .track { flex: none; width: 44px; height: 26px; border-radius: 999px; background: var(--border); position: relative; transition: background-color .15s; }
+  .switch-row .track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--surface);
+    box-shadow: 0 0 0 1px var(--border); transition: transform .15s; }
+  .switch-row[aria-checked=true] .track { background: var(--accent); }
+  .switch-row[aria-checked=true] .track::after { transform: translateX(18px); box-shadow: none; }
+
+  /* Bilgi karosu satırları */
+  .info { margin: 0 0 var(--gap); }
+  .info > div { display: flex; justify-content: space-between; gap: var(--tile); align-items: baseline; padding: 10px 0; border-top: 1px solid var(--border); }
+  .info > div:first-child { border-top: 0; padding-top: 0; }
+  .info dt { color: var(--text2); }
+  .info dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+
+  /* Listeler (konsol, TV): satırlar */
+  .list { display: grid; gap: 8px; margin-top: var(--gap); }
+  .list:empty { display: none; }
+  .list button { width: 100%; justify-content: space-between; min-height: var(--control-large); font-weight: 600; text-align: left; }
+  .list button .muted { font-weight: 500; }
+
+  /* Numaralı adım satırları (talimatlar) */
+  ol.steps { list-style: none; counter-reset: step; padding: 0; margin: 0 0 var(--gap); }
+  ol.steps > li { counter-increment: step; position: relative; padding-left: 40px; min-height: 28px; margin-bottom: var(--gap); }
+  ol.steps > li::before { content: counter(step); position: absolute; left: 0; top: -2px; width: 28px; height: 28px; border-radius: 50%;
+    background: var(--surface2); color: var(--text); font-size: 13px; font-weight: 600; display: grid; place-items: center; }
+  ol.steps .button { margin-top: 2px; }
+
+  /* Durum */
   .status { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
-  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--text2); flex: none; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text2); flex: none; }
   .dot.Good { background: var(--success); } .dot.Warning { background: var(--warning); }
-  .status b { min-width: 48px; }
-  .tv-code { font-size: 34px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 4px; margin: 4px 0 12px; }
-  .pair .src { color: var(--text2); font-size: 14px; } .pair .dst { font-size: 22px; font-weight: 600; }
-  .preview { position: relative; background: #000; border-radius: 10px; overflow: hidden; aspect-ratio: 16 / 9; }
+  .dot.live { position: relative; background: var(--success); }
+  .dot.live::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--success); animation: pulse 2s ease-out infinite; }
+  @keyframes pulse { from { transform: scale(1); opacity: .9; } to { transform: scale(2.6); opacity: 0; } }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); margin-bottom: var(--gap); }
+  .tiles .card { margin: 0; }
+  .tile-label { display: flex; align-items: center; justify-content: space-between; color: var(--text2); font-size: 13px; font-weight: 500; margin-bottom: 4px; }
+  .tile-value { font-size: 17px; font-weight: 600; line-height: 1.3; }
+  .note { background: var(--surface2); border-color: transparent; }
+
+  /* Canlı altyazı: TV ekranı gibi koyu karo, son satır altyazı sarısında. Panelin tek gösterişli öğesi. */
+  .screen { background: var(--screen); border: 1px solid var(--screen-border); border-radius: var(--r-card); padding: 20px var(--tile) 18px;
+    margin: 0 0 var(--gap); color: #F3EEE4; min-height: 168px; display: flex; flex-direction: column; }
+  .screen .tile-label { color: var(--screen-text); }
+  .screen .dst { font-size: 28px; font-weight: 600; line-height: 1.25; color: #F5B83D; margin: auto 0 8px; text-wrap: balance; overflow-wrap: anywhere; }
+  .screen .src { font-size: 13px; font-weight: 500; color: var(--screen-text); margin: 0; }
+  .screen .empty { color: var(--screen-text); margin: auto 0 0; }
+
+  .tv-code { font-size: 28px; font-weight: 600; letter-spacing: 4px; margin: 4px 0 12px; }
+  .login-code { font-size: 28px; font-weight: 600; letter-spacing: .15em; margin: 8px 0 0; user-select: all; }
+  .result { margin: var(--gap) 0 0; padding: 12px; background: var(--surface2); border-radius: var(--r-inner); }
+  .result b { display: block; font-size: 17px; }
+  .preview { position: relative; background: #000; border-radius: var(--r-inner); overflow: hidden; aspect-ratio: 16 / 9; margin-top: var(--gap); }
   .preview img { width: 100%; height: 100%; display: block; object-fit: contain; }
-  .preview .region { position: absolute; border: 2px solid var(--accent); background: rgba(245, 184, 61, .15); pointer-events: none; }
-  pre { margin: 0; font: 12px/1.4 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; max-height: 320px; overflow: auto; color: var(--text2); }
-  details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: flex; align-items: center; }
-  .busy::after { content: ""; width: 14px; height: 14px; margin-left: 8px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; }
+  .preview .region { position: absolute; border: 2px solid var(--accent); background: rgba(245, 184, 61, .15); pointer-events: none; border-radius: 4px; }
+  pre { margin: 12px 0 0; font: 12px/1.45 ui-monospace, "SF Mono", Consolas, monospace; white-space: pre-wrap; word-break: break-word; max-height: 360px;
+    overflow: auto; color: var(--text2); background: var(--surface2); border-radius: var(--r-inner); padding: 12px; }
+  details summary { cursor: pointer; font-weight: 600; font-size: 17px; min-height: var(--control); display: flex; align-items: center; justify-content: space-between;
+    list-style: none; border-radius: var(--r-inner); }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::after { content: "›"; color: var(--text2); font-size: 22px; transition: transform .15s; }
+  details[open] summary::after { transform: rotate(90deg); }
+  .progress { height: 6px; border-radius: 999px; background: var(--border); overflow: hidden; margin: 0 0 var(--edge); }
+  .progress > div { height: 100%; background: var(--accent); border-radius: 999px; transition: width .2s; }
+  .card .progress { margin: 8px 0 0; }
+  .busy::after { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; }
+  p.busy { display: flex; align-items: center; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .busy::after { animation: none; } .progress > div { transition: none; } }
+
+  /* Kurulum: masaüstünde solda adımlar, sağda içerik; telefonda ilerleme çubuğu ve alta yapışık Geri / Devam. */
+  .wizard { display: grid; grid-template-columns: 1fr; gap: var(--edge); align-items: start; }
+  .steps-nav { display: none; }
+  .step-count { color: var(--text2); font-size: 13px; font-weight: 500; margin: 0 0 8px; }
+  .nav { position: sticky; bottom: 0; display: flex; justify-content: space-between; gap: 8px; margin: var(--edge) calc(-1 * var(--edge)) 0;
+    padding: 12px var(--edge) max(12px, env(safe-area-inset-bottom)); background: var(--background); border-top: 1px solid var(--border); }
+  .nav button { min-height: var(--control-large); min-width: 112px; }
+
+  /* Ana ekran: masaüstünde solda "kumanda" (durum, başlat, canlı altyazı), sağda ayarlar. */
+  .home { display: grid; grid-template-columns: 1fr; gap: 0 var(--edge); align-items: start; }
+
+  @media (min-width: 600px) {
+    .nav { position: static; margin: var(--edge) 0 0; padding: 0; border: 0; background: none; }
+  }
+  @media (min-width: 900px) {
+    .wizard { grid-template-columns: 240px minmax(0, 620px); }
+    .steps-nav { display: block; position: sticky; top: var(--gap); }
+    .steps-nav ol { list-style: none; padding: 0; margin: 0; }
+    .steps-nav li { display: flex; align-items: center; gap: 12px; min-height: var(--control); padding: 4px 8px; border-radius: var(--r-control); color: var(--text2); }
+    .steps-nav li .n { width: 28px; height: 28px; border-radius: 50%; background: var(--surface2); color: var(--text); font-size: 13px; font-weight: 600;
+      display: grid; place-items: center; flex: none; }
+    .steps-nav li.done .n { background: var(--success-soft); color: var(--success); }
+    .steps-nav li.current { background: var(--surface2); color: var(--text); font-weight: 600; }
+    .steps-nav li.current .n { background: var(--accent); color: var(--on-accent); }
+    .wizard .progress, .wizard .step-count { display: none; }
+    .home { grid-template-columns: 380px minmax(0, 1fr); }
+    .home > .side { position: sticky; top: var(--gap); }
+  }
+  @media (max-width: 440px) { .segmented button { font-size: 13px; padding: 0 4px; white-space: nowrap; } }
+  @media (max-width: 340px) { .tiles { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; }
+    .busy::after, .dot.live::after { animation: none; }
+  }
 </style>
 </head>
 <body>
 <main>
-  <header>
+  <header class="top">
     <img src="/logo.svg" alt="">
     <span class="name">CouchSubs</span>
     <span class="meta" id="meta"></span>
@@ -134,7 +280,7 @@ function wizard(s) {
       body = '<h1>' + t('İkinci PSN hesabı', 'Second PSN account') + '</h1>' +
         '<p>' + t('Kendi hesabınızla bağlanılırsa PS5 kolunuzu kapatır. Bu yüzden CouchSubs PS5\'e ikinci bir hesapla bağlanır; oyununuz kesilmez.',
                   'If CouchSubs connected with your own account the PS5 would turn off your controller. So it connects with a second account and your game is not interrupted.') + '</p>' +
-        '<div class="card"><ol>' +
+        '<div class="card"><ol class="steps">' +
         '<li>' + t('PS5\'te yeni bir kullanıcı ekleyin ve ücretsiz yeni bir PSN hesabı açın.', 'Add a new user on the PS5 and create a free new PSN account.') + '</li>' +
         '<li>' + t('O kullanıcıyla: Ayarlar › Sistem › Uzaktan Oynatma › Uzaktan Oynatmayı Etkinleştir.', 'As that user: Settings › System › Remote Play › Enable Remote Play.') + '</li>' +
         '<li>' + t('O kullanıcıda giriş parolası olmamalı.', 'That user must not have a login passcode.') + '</li></ol></div>';
@@ -143,19 +289,19 @@ function wizard(s) {
       if (isXbox(s)) { body = xboxLogin(s); break; }
       body = '<h1>' + t('PSN girişi', 'PSN sign-in') + '</h1>' +
         '<p>' + t('İkinci hesapla Sony\'nin sayfasında giriş yapın. Parolanız yalnız Sony\'ye gider.', 'Sign in with the second account on Sony\'s page. Your password goes only to Sony.') + '</p>' +
-        '<div class="card"><ol>' +
+        '<div class="card"><ol class="steps">' +
         '<li><a class="button primary" target="_blank" rel="noopener" href="' + esc(s.psnLoginUrl) + '">' + t('Sony giriş sayfasını aç', 'Open Sony sign-in') + '</a></li>' +
         '<li>' + t('Giriş bitince boş ya da "redirect" yazan bir sayfa açılır. O sayfanın adres çubuğundaki adresin tamamını kopyalayın.',
                    'After signing in you land on an empty or "redirect" page. Copy the whole address from that page\'s address bar.') + '</li>' +
         '<li>' + t('Adresi aşağıya yapıştırın.', 'Paste the address below.') + '</li></ol>' +
         input('redirect', t('Yönlendirme adresi', 'Redirect address'), 'placeholder="https://remoteplay.dl.playstation.net/remoteplay/redirect?code=…" autocomplete="off" autocapitalize="off" spellcheck="false"') +
-        '<div class="row" style="margin-top:12px">' + btn('psn', t('Girişi tamamla', 'Complete sign-in'), 'primary') +
+        '<div class="row">' + btn('psn', t('Girişi tamamla', 'Complete sign-in'), 'primary') +
         (s.hasAccount ? '<span class="ok">' + t('Hesap alındı', 'Account saved') + '</span>' : '') + '</div>' + err('psn') + '</div>' +
         '<details class="card" id="manualPsnBox"' + (extra.manualPsnOpen ? ' open' : '') + '><summary>' + t('Hesap kimliğini elle gir', 'Enter account ID manually') + '</summary>' +
         '<p class="muted" style="margin-top:8px">' + t('Sony\'nin giriş sayfası açılmıyorsa (bazı internet sağlayıcıları engelliyor) ya da kimliğinizi zaten biliyorsanız, ikinci hesabın PSN hesap kimliğini base64 olarak yazın (12 karakter, ör. AbCdEfGhIjk=).',
                                                        'If Sony\'s sign-in page does not open (some internet providers block it) or you already have your ID, enter the second account\'s PSN account ID in base64 (12 characters, e.g. AbCdEfGhIjk=).') + '</p>' +
         input('manualAccountId', t('PSN hesap kimliği (base64)', 'PSN account ID (base64)'), 'class="mono" placeholder="AbCdEfGhIjk=" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false"') +
-        '<div class="row" style="margin-top:12px">' + btn('psnManual', t('Kaydet', 'Save'), 'primary') +
+        '<div class="row">' + btn('psnManual', t('Kaydet', 'Save'), 'primary') +
         (s.hasAccount ? '<span class="ok">' + t('Hesap alındı', 'Account saved') + '</span>' : '') + '</div>' + err('psnManual') + '</details>';
       break;
     case 'Console':
@@ -177,7 +323,7 @@ function wizard(s) {
         [['', t('Otomatik', 'Automatic')], ['PS5', 'PS5'], ['PS4', 'PS4']].map(function (o) { return '<option value="' + o[0] + '"' + ((form.consoleKind || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
         '<p class="muted">' + t('Otomatik\'te önce adres sorulur; yanıt gelmezse PS5 ve PS4 ikisi de denenir.', 'With Automatic the address is asked first; if it doesn\'t answer, both PS5 and PS4 are tried.') + '</p>' +
         input('pin', t('8 haneli kod', '8-digit code'), 'class="code" inputmode="numeric" maxlength="9" autocomplete="off"') +
-        '<div class="row" style="margin-top:12px">' + btn('register', t('Eşle', 'Pair'), 'primary') + '</div>' + err('register') + '</div>';
+        '<div class="row">' + btn('register', t('Eşle', 'Pair'), 'primary') + '</div>' + err('register') + '</div>';
       break;
     case 'Tv':
       body = '<h1>' + t('TV\'yi bağlayın', 'Connect your TV') + '</h1>' +
@@ -190,7 +336,7 @@ function wizard(s) {
           return '<button data-pick-tv="' + i + '"' + (busy.pair ? ' disabled' : '') + '><span>' + esc(tv.name) + '</span><span class="muted">' + esc(tv.brand) + ' · ' + esc(tv.host) + '</span></button>';
         }).join('') + (lists.tvs && !lists.tvs.length ? '<p class="warn">' + t('TV bulunamadı. Adresini elle yazabilirsiniz.', 'No TV found. You can type its address.') + '</p>' : '') + '</div>' +
         input('tvHost', t('LG ya da Samsung TV adresi (elle)', 'LG or Samsung TV address (manual)'), 'placeholder="192.168.1.30" inputmode="decimal" autocomplete="off"') +
-        '<div class="row" style="margin-top:12px">' + btn('pairManual', t('Bu adresle bağlan', 'Connect to this address')) + '</div>' + err('pairManual') + err('pair') + '</div>' +
+        '<div class="row">' + btn('pairManual', t('Bu adresle bağlan', 'Connect to this address')) + '</div>' + err('pairManual') + err('pair') + '</div>' +
         // Android TV aranmaz ve SSAP konuşmaz: seçilince sunucu ağda ADB'si açık TV'yi arar ve uygulamayı kurar (#617).
         '<div class="card"><h2>Android TV / Google TV</h2>' +
         '<p class="muted">' + t('Vestel, Arçelik, Beko, Grundig, Philips ve Android TV\'li öteki TV\'ler. TV\'de Geliştirici seçenekleri\'nden USB hata ayıklamayı (varsa Ağ hata ayıklamayı da) açın; kurulumda TV\'deki izin sorusunu onaylayın.',
@@ -204,13 +350,13 @@ function wizard(s) {
       body = '<h1>' + t(console_ + ' TV\'nin Hangi Girişine Takılı?', 'Which TV Input Is the ' + console_ + ' Plugged Into?') + '</h1>' +
         '<p>' + t('CouchSubs, altyazıyı oyunun üstünde göstermek için TV\'de bu girişi açar. Yanlış giriş seçilirse ekran siyah kalır.',
                   'CouchSubs opens this input on the TV to show subtitles over the game. If the wrong input is chosen, the screen stays black.') + '</p>' +
-        '<div class="card"><div class="row">' + [1, 2, 3, 4].map(function (n) {
-          return '<button data-hdmi="' + n + '" class="' + (n === trying ? 'primary' : '') + '"' + (busy.hdmi ? ' disabled' : '') + '>HDMI ' + n + '</button>';
+        '<div class="card"><div class="segmented" role="group" aria-label="HDMI">' + [1, 2, 3, 4].map(function (n) {
+          return '<button data-hdmi="' + n + '" aria-pressed="' + (n === trying) + '"' + (busy.hdmi ? ' disabled' : '') + '>HDMI ' + n + '</button>';
         }).join('') + '</div>' +
-        '<div class="row" style="margin-top:12px">' + btn('hdmiAuto', t('Bilmiyorum, Sırayla Dene', 'I Don\'t Know, Try Them in Turn')) + '</div>' +
+        '<div class="row">' + btn('hdmiAuto', t('Bilmiyorum, Sırayla Dene', 'I Don\'t Know, Try Them in Turn'), 'ghost') + '</div>' +
         '<p class="muted">' + t('Nereden Anlarım? ' + console_ + ' kablosunun takılı olduğu yuvanın yanında TV\'nin arkasında numarası yazar. ' + console_ + ' bir ses sistemine (soundbar, amfi) takılıysa ses sisteminin TV\'ye bağlı olduğu girişi seçin.',
                                 'How Do I Tell? The number is printed on the back of the TV next to the port the ' + console_ + ' cable is plugged into. If the ' + console_ + ' is plugged into a sound system (soundbar, amplifier), choose the input the sound system is connected to.') + '</p>' + err('hdmi') + '</div>' +
-        (trying ? '<div class="card"><h2>' + t('TV\'de Oyun Görüntüsünü Görüyor musunuz?', 'Do You See the Game Picture on the TV?') + ' (HDMI ' + trying + ')</h2>' +
+        (trying ? '<div class="card active"><h2>' + t('TV\'de Oyun Görüntüsünü Görüyor musunuz?', 'Do You See the Game Picture on the TV?') + ' (HDMI ' + trying + ')</h2>' +
           '<div class="row">' + btn('hdmiYes', t('Evet', 'Yes'), 'primary') + btn('hdmiNext', t('Hayır, Sonraki Giriş', 'No, Next Input')) + '</div>' +
           '<p class="' + (saved === trying ? 'ok' : 'muted') + '">' + (saved === trying ? t('HDMI ' + trying + ' kaydedildi.', 'HDMI ' + trying + ' saved.') : t('Devam etmek için görüntüyü onaylayın.', 'Confirm the picture to continue.')) + '</p>' +
           '<p class="muted">' + t('Seçim hatırlanır. Daha sonra Ayarlar › Cihazlar\'dan değiştirebilirsiniz.', 'The choice is remembered. You can change it later in Settings › Devices.') + '</p></div>' : '');
@@ -226,27 +372,47 @@ function wizard(s) {
         '<p>' + t('TV\'de CouchSubs uygulaması açıkken deneme altyazısı gönderin. Oyunun üstünde görünmeli.',
                   'With the CouchSubs app open on the TV, send a test subtitle. It should appear on top of the game.') + '</p>' +
         '<div class="card">' + statusRow(t('TV', 'TV'), s.tvStatus) +
-        '<div class="row" style="margin-top:12px">' + btn('test', t('Deneme altyazısı gönder', 'Send a test subtitle'), 'primary') + '</div>' + err('test') + '</div>';
+        '<div class="row">' + btn('test', t('Deneme altyazısı gönder', 'Send a test subtitle'), 'primary') + '</div>' + err('test') + '</div>';
       break;
   }
   // Xbox'ta ikinci hesap adımı yoktur (denetleyici atlar).
   var steps = isXbox(s) ? STEPS.filter(function (x) { return x !== 'SecondAccount'; }) : STEPS, index = steps.indexOf(s.step);
   // Koşullu adımları (TV Girişi gibi) sunucu bilir; adım numarası varsa o kullanılır.
   if (s.stepNumber && s.stepCount) { steps = { length: s.stepCount }; index = s.stepNumber - 1; }
-  return '<div class="progress" role="progressbar" aria-valuemin="1" aria-valuemax="' + steps.length + '" aria-valuenow="' + (index + 1) + '"><div style="width:' + ((index + 1) / steps.length * 100) + '%"></div></div>' +
-    body + '<div class="row end">' +
+  var names = stepNames(s), total = steps.length;
+  body = body.replace('</h1><p>', '</h1><p class="lead">');
+  return '<div class="wizard"><nav class="steps-nav card" aria-label="' + t('Kurulum adımları', 'Setup steps') + '"><h2>' + t('Kurulum', 'Setup') + '</h2>' +
+    (names.length === total ? '<ol>' + names.map(function (n, i) {
+      return '<li class="' + (i < index ? 'done' : i === index ? 'current' : '') + '"' + (i === index ? ' aria-current="step"' : '') + '><span class="n">' + (i < index ? '✓' : i + 1) + '</span>' + esc(n) + '</li>';
+    }).join('') + '</ol>' : '') + '</nav>' +
+    '<section><p class="step-count">' + t('Adım ', 'Step ') + (index + 1) + ' / ' + total + (names[index] ? ': ' + esc(names[index]) : '') + '</p>' +
+    '<div class="progress" role="progressbar" aria-valuemin="1" aria-valuemax="' + total + '" aria-valuenow="' + (index + 1) + '"><div style="width:' + ((index + 1) / total * 100) + '%"></div></div>' +
+    body + '<div class="nav">' +
     (index > 0 ? btn('back', t('Geri', 'Back')) : '<span></span>') +
-    btn('advance', s.step === 'Test' ? t('Bitir', 'Finish') : s.step === 'Welcome' ? t('Başla', 'Start') : t('Devam', 'Continue'), 'primary', s.canAdvance ? '' : 'disabled') + '</div>';
+    btn('advance', s.step === 'Test' ? t('Bitir', 'Finish') : s.step === 'Welcome' ? t('Başla', 'Start') : t('Devam', 'Continue'), 'primary', s.canAdvance ? '' : 'disabled') + '</div></section></div>';
+}
+// Kenar çubuğundaki adım adları. Sunucunun adım sayısı tutmazsa (koşullu adım) yalnız ilerleme çubuğu gösterilir.
+function stepNames(s) {
+  var x = isXbox(s), list = STEPS.filter(function (k) { return !(x && k === 'SecondAccount'); });
+  if (s.stepCount && list.length !== s.stepCount && s.step !== 'Hdmi') list = list.filter(function (k) { return k !== 'Hdmi'; });
+  if (s.stepCount && list.length !== s.stepCount) return [];
+  var label = {
+    Welcome: t('Hoş geldiniz', 'Welcome'), SecondAccount: t('İkinci PSN hesabı', 'Second PSN account'),
+    PsnLogin: x ? t('Microsoft girişi', 'Microsoft sign-in') : t('PSN girişi', 'PSN sign-in'),
+    Console: x ? t('Xbox seçimi', 'Choose Xbox') : t('PS5 eşleme', 'Pair PS5'), Tv: t('TV bağlantısı', 'Connect TV'),
+    Hdmi: t('TV girişi', 'TV input'), Translation: t('Çeviri modeli', 'Translation model'), Test: t('Deneme', 'Test')
+  };
+  return list.map(function (k) { return label[k]; });
 }
 
 // --- Xbox (Windows'taki XboxLoginStep ve XboxConsoleStep; durum metinleri sunucudan, ortak çeviri dosyasından) ---
 function isXbox(s) { return !!(s.xbox && s.xbox.isXbox); }
 function consoleKind(s) {
   if (!s.xbox || !s.xbox.available) return '';
-  return '<div class="card"><h2>' + t('Konsol', 'Console') + '</h2><div class="row">' +
+  return '<div class="card"><h2>' + t('Konsol', 'Console') + '</h2><div class="segmented" role="group" aria-label="' + t('Konsol', 'Console') + '">' +
     ['PlayStation', 'Xbox'].map(function (k) {
       var on = s.xbox.kind === k;
-      return '<button data-kind="' + k + '" class="' + (on ? 'primary' : '') + '"' + (on || busy.kind ? ' disabled' : '') + '>' + (k === 'Xbox' ? 'Xbox' : 'PS5') + '</button>';
+      return '<button data-kind="' + k + '" aria-pressed="' + on + '"' + (busy.kind ? ' disabled' : '') + '>' + (k === 'Xbox' ? 'Xbox' : 'PS5') + '</button>';
     }).join('') + '</div>' + err('kind') + '</div>';
 }
 function xboxLogin(s) {
@@ -256,8 +422,8 @@ function xboxLogin(s) {
               'Sign in with the Microsoft account you use on your Xbox, on your phone or computer. Your password goes only to Microsoft.') + '</p>' +
     '<div class="card">' +
     (login
-      ? '<ol><li><a class="button primary" target="_blank" rel="noopener" href="' + esc(login.url) + '">' + esc(login.url.replace(/^https?:\/\//, '')) + '</a></li>' +
-        '<li>' + t('Bu kodu girin:', 'Enter this code:') + '<p class="code" style="font-size:2em;letter-spacing:.15em;margin:8px 0"><b>' + esc(login.code) + '</b></p></li>' +
+      ? '<ol class="steps"><li><a class="button primary" target="_blank" rel="noopener" href="' + esc(login.url) + '">' + esc(login.url.replace(/^https?:\/\//, '')) + '</a></li>' +
+        '<li>' + t('Bu kodu girin:', 'Enter this code:') + '<p class="login-code">' + esc(login.code) + '</p></li>' +
         '<li>' + t('Xbox\'taki Microsoft hesabıyla giriş yapıp izin verin. Giriş kendiliğinden tamamlanır.', 'Sign in with the Microsoft account on your Xbox and allow access. Sign-in finishes on its own.') + '</li></ol>'
       : '<div class="row">' + btn('xboxLogin', x.hasAccount ? t('Yeniden giriş yap', 'Sign in again') : t('Microsoft ile giriş yap', 'Sign in with Microsoft'), 'primary', x.waiting ? 'disabled' : '') + '</div>') +
     (x.status ? '<p class="' + (x.hasAccount ? 'ok' : x.error ? 'warn' : 'busy') + '">' + esc(x.status) + '</p>' : '') +
@@ -303,7 +469,7 @@ function tvApp(s) {
     case 'DevModeOff': body = '<p class="warn">' + t('TV\'de geliştirici modu kapalı.', 'Developer mode is off on the TV.') + '</p>' + devHelp(s) + btn('tvRefresh', t('Yeniden dene', 'Try again')); break;
     case 'NeedsPassphrase': body = (a.error ? '<p class="error">' + esc(passError(a.error)) + '</p>' : '') + devHelp(s) +
       input('passphrase', t('TV ekranındaki parola (Passphrase)', 'Passphrase shown on the TV'), 'class="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false"') +
-      '<div class="row" style="margin-top:12px">' + btn('tvInstall', t('TV uygulamasını kur', 'Install the TV app'), 'primary') + '</div>'; break;
+      '<div class="row">' + btn('tvInstall', t('TV uygulamasını kur', 'Install the TV app'), 'primary') + '</div>'; break;
     case 'Failed': body = '<p class="error">' + t('Kurulum başarısız', 'Installation failed') + (a.error ? ': ' + esc(a.error) : '') + '</p>' +
       (a.reason ? '<p class="muted">' + esc(a.reason) + '</p>' : '') + btn('tvRefresh', t('Yeniden dene', 'Try again')); break;
     case 'SignIn': body = '<p>' + t('Samsung hesabınızla giriş yapın:', 'Sign in with your Samsung account:') + '</p><a class="button primary" target="_blank" rel="noopener" href="' + esc(a.url) + '">' + t('Samsung girişini aç', 'Open Samsung sign-in') + '</a>'; break;
@@ -327,7 +493,7 @@ function passError(code) {
 function devHelp(s) {
   if (!s.tv || s.tv.brand !== 'Lg') return s.tv && s.tv.brand === 'Samsung' && s.computerAddress
     ? '<p class="muted">' + t('Samsung geliştirici modunda "Host PC IP": ', 'In Samsung developer mode, "Host PC IP": ') + '<b>' + esc(s.computerAddress) + '</b></p>' : '';
-  return '<ol class="muted">' +
+  return '<ol class="steps muted">' +
     '<li>' + t('TV\'de LG Content Store\'dan "Developer Mode" uygulamasını kurun ve LG geliştirici hesabınızla giriş yapın.', 'On the TV install "Developer Mode" from the LG Content Store and sign in with your LG developer account.') + '</li>' +
     '<li>' + t('"Dev Mode Status"u açın; TV yeniden başlar.', 'Turn "Dev Mode Status" on; the TV restarts.') + '</li>' +
     '<li>' + t('Uygulamayı yeniden açıp "Key Server"ı açın. Ekranda 6 karakterli parola (Passphrase) görünür.', 'Open the app again and turn "Key Server" on. A 6-character passphrase appears.') + '</li></ol>';
@@ -337,6 +503,17 @@ function model(s) {
   if (m.installed) return '<p class="ok">' + t('Model kurulu', 'Model installed') + '</p>';
   if (m.downloading) return '<p>' + t('İndiriliyor… ', 'Downloading… ') + Math.round(m.progress * 100) + '%</p><div class="progress"><div style="width:' + (m.progress * 100) + '%"></div></div>';
   return (m.error ? '<p class="error">' + esc(m.error) + '</p>' : '') + btn('model', t('Çeviri modelini indir', 'Download the translation model'), 'primary') + err('model');
+}
+// Karoda kısa durum; uzun açıklama (ör. Xbox hata nasihati) karoların altında tam genişlikte durur (statusNote).
+function statusTile(name, st, live) {
+  var text = st.text || '';
+  if (text.length > 32) text = st.tone === 'Warning' ? t('Sorun var', 'Needs attention') : t('Bağlı değil', 'Not connected');
+  return '<div class="card"><div class="tile-label"><span>' + esc(name) + '</span><span class="dot ' + (live ? 'live' : esc(st.tone)) + '"></span></div>' +
+    '<div class="tile-value">' + esc(text) + '</div></div>';
+}
+function statusNote(st) {
+  var text = st.detail || st.text || '';
+  return text.length > 32 ? '<div class="card note"><p class="' + (st.tone === 'Warning' ? 'warn' : 'muted') + '">' + esc(text) + '</p></div>' : '';
 }
 function statusRow(name, st) {
   return '<div class="status"><span class="dot ' + esc(st.tone) + '"></span><b>' + esc(name) + '</b><span>' + esc(st.text) + '</span></div>';
@@ -360,63 +537,82 @@ function pairingOpen() {
     '<div class="row">' + btn('pairOpen', t('Eşleştirmeyi aç', 'Open pairing')) + '</div>' + err('pairOpen') + '</div>';
 }
 
+function isLive(s) { return !!(s.running && !s.paused && s.ps5 && s.ps5.tone === 'Good'); }
 function home(s) {
-  var r = s.settings.region, style = s.settings.style;
-  return xboxLink(s) + '<div class="card">' + statusRow(isXbox(s) ? 'Xbox' : 'PS5', s.ps5) + (s.ps5.detail ? '<p class="muted">' + esc(s.ps5.detail) + '</p>' : '') + statusRow('TV', s.tvStatus) +
-    (s.translator !== 'Ready' ? '<p class="warn">' + t('Çeviri modeli hazır değil.', 'The translation model is not ready.') + '</p>' + model(s) : '') +
-    (s.ocrMissing ? '<p class="error">' + t('Yazı tanıma (Tesseract) bulunamadı.', 'Text recognition (Tesseract) was not found.') + '</p>' : '') + '</div>' +
+  var r = s.settings.region, style = s.settings.style, live = isLive(s);
+  var detail = statusNote(s.ps5) + statusNote(s.tvStatus);
+  var side = xboxLink(s) +
+    '<div class="tiles">' + statusTile(isXbox(s) ? 'Xbox' : 'PS5', s.ps5, live) + statusTile('TV', s.tvStatus) + '</div>' + detail +
+    (s.translator !== 'Ready' ? '<div class="card"><p class="warn">' + t('Çeviri modeli hazır değil.', 'The translation model is not ready.') + '</p>' + model(s) + '</div>' : '') +
+    (s.ocrMissing ? '<div class="card"><p class="error">' + t('Yazı tanıma (Tesseract) bulunamadı.', 'Text recognition (Tesseract) was not found.') + '</p></div>' : '') +
     (s.running
       ? btn('stop', t('Çeviriyi durdur', 'Stop translating'), 'danger big')
       : btn('start', s.starting ? t('Başlatılıyor…', 'Starting…') : t('Çeviriyi başlat', 'Start translating'), 'primary big')) + err('start') + err('stop') +
-    (s.running ? '<div class="row" style="margin-top:8px">' + btn('pause', s.paused ? t('Altyazıyı sürdür', 'Resume subtitles') : t('Altyazıyı duraklat', 'Pause subtitles')) + btn('test', t('Deneme altyazısı', 'Test subtitle')) + '</div>' + err('test') : '') +
-    '<div class="card pair"><h2>' + t('Son altyazı', 'Last subtitle') + '</h2>' +
-    (s.lastTranslation ? '<p class="dst">' + esc(s.lastTranslation) + '</p><p class="src">' + esc(s.lastSource) + '</p>' : '<p class="muted">' + t('Henüz altyazı okunmadı.', 'No subtitle read yet.') + '</p>') + '</div>' +
+    (s.running ? '<div class="row" style="margin-bottom:var(--gap)">' + btn('pause', s.paused ? t('Altyazıyı sürdür', 'Resume subtitles') : t('Altyazıyı duraklat', 'Pause subtitles')) +
+      btn('test', t('Deneme altyazısı', 'Test subtitle')) + '</div>' + err('test') : '<div style="height:var(--gap)"></div>') +
+    '<div class="screen" aria-label="' + t('Son altyazı', 'Last subtitle') + '"><div class="tile-label"><span>' + t('Son altyazı', 'Last subtitle') + '</span>' +
+    (live ? '<span class="dot live" title="' + t('Çevriliyor', 'Translating') + '"></span>' : '') + '</div>' +
+    (s.lastTranslation ? '<p class="dst">' + esc(s.lastTranslation) + '</p><p class="src">' + esc(s.lastSource) + '</p>'
+      : '<p class="empty">' + (s.running ? t('Oyunda altyazı çıkınca çevirisi burada ve TV\'de görünür.', 'When a subtitle appears in the game, its translation shows here and on the TV.')
+                                         : t('Çeviriyi başlatın; oyundaki altyazının Türkçesi burada ve TV\'de görünür.', 'Start translating; the Turkish of the in-game subtitle shows here and on the TV.')) + '</p>') + '</div>' +
+    '<div class="card"><h2>' + t('Çeviri denemesi', 'Translation test') + '</h2>' + input('sample', t('İngilizce cümle', 'English sentence'), 'placeholder="We need to get out of here before sunrise."') +
+    '<div class="row">' + btn('translateTest', t('Çevir', 'Translate')) + '</div>' + err('translateTest') +
+    (extra.translation ? '<div class="result"><b>' + esc(extra.translation.text) + '</b><span class="muted">' + extra.translation.ms + ' ms, ' + esc(extra.translation.engine) + '</span></div>' : '') + '</div>';
 
-    '<div class="card"><h2>' + t('Altyazı alanı', 'Subtitle area') + '</h2>' +
+  var setup = '<dl class="info">' +
+    (isXbox(s)
+      ? infoRow('Xbox', s.xbox.selected ? s.xbox.selected.name + ' (' + s.xbox.selected.model + ')' : '-') +
+        infoRow(t('Ses', 'Audio'), s.xbox.audio) + infoRow(t('Görüntü', 'Picture'), s.xbox.resolution)
+      : infoRow('PS5', s.console ? s.console.name + ' (' + s.console.host + ')' : '-')) +
+    infoRow('TV', s.tv ? s.tv.name + ' (' + s.tv.host + ')' : '-') +
+    (s.tv && s.tvApp.kind === 'UpToDate' ? infoRow(t('TV uygulaması', 'TV app'), (s.tvApp.version || '') +
+      (s.devModeHoursLeft != null ? t(', geliştirici modu ', ', developer mode ') + s.devModeHoursLeft + t(' saat', ' h') : '')) : '') +
+    (style.hdmiInput ? infoRow(t('TV girişi', 'TV input'), 'HDMI ' + style.hdmiInput) : '') + '</dl>';
+
+  var main = '<div class="card"><h2>' + t('Altyazı alanı', 'Subtitle area') + '</h2>' +
     '<p class="muted">' + t('Oyundaki altyazının çıktığı bölge. Görüntü çeviri sürerken gelir.', 'The region where the game shows subtitles. The picture is available while translating.') + '</p>' +
-    '<div class="preview">' + (s.hasFrame ? '<img alt="' + t('Oyun görüntüsü', 'Game picture') + '" src="/api/frame.png?width=640&amp;t=' + frameStamp + '">' : '') +
+    '<div class="preview">' + (s.hasFrame ? '<img alt="' + t('Oyun görüntüsü', 'Game picture') + '" src="/api/frame.png?width=960&amp;t=' + frameStamp + '">' : '') +
     '<div class="region" style="left:' + r.left * 100 + '%;top:' + r.top * 100 + '%;width:' + (r.right - r.left) * 100 + '%;height:' + (r.bottom - r.top) * 100 + '%"></div></div>' +
-    '<div class="row" style="margin-top:8px">' + btn('frame', t('Görüntüyü yenile', 'Refresh picture')) + btn('readTest', t('Bu bölgeyi şimdi oku', 'Read this region now')) + '</div>' + err('readTest') +
-    (extra.read ? '<p class="muted" style="margin-top:8px">' + extra.read.ms + ' ms · ' + extra.read.width + '×' + extra.read.height + '</p><pre>' + esc((extra.read.lines || []).join('\n') || t('(yazı bulunamadı)', '(no text found)')) + '</pre>' : '') +
-    range('top', t('Üst', 'Top'), r.top) + range('bottom', t('Alt', 'Bottom'), r.bottom) + range('left', t('Sol', 'Left'), r.left) + range('right', t('Sağ', 'Right'), r.right) + err('settings') + '</div>' +
+    '<div class="sliders">' + range('top', t('Üst', 'Top'), r.top) + range('bottom', t('Alt', 'Bottom'), r.bottom) + range('left', t('Sol', 'Left'), r.left) + range('right', t('Sağ', 'Right'), r.right) + '</div>' +
+    '<div class="row">' + btn('frame', t('Görüntüyü yenile', 'Refresh picture')) + btn('readTest', t('Bu bölgeyi şimdi oku', 'Read this region now')) + '</div>' + err('readTest') + err('settings') +
+    (extra.read ? '<p class="muted" style="margin:12px 0 0">' + extra.read.ms + ' ms, ' + extra.read.width + '×' + extra.read.height + '</p><pre>' + esc((extra.read.lines || []).join('\n') || t('(yazı bulunamadı)', '(no text found)')) + '</pre>' : '') + '</div>' +
 
     '<div class="card"><h2>' + t('TV\'de görünüm', 'On the TV') + '</h2>' +
-    '<label for="fontSize">' + t('Yazı boyutu', 'Text size') + '</label><select id="fontSize" data-style="fontSize">' +
-    [[36, t('Küçük', 'Small')], [46, t('Orta', 'Medium')], [58, t('Büyük', 'Large')], [72, t('Çok büyük', 'Extra large')]].map(function (o) { return '<option value="' + o[0] + '"' + (style.fontSize === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+    '<label id="fontSizeLabel">' + t('Yazı boyutu', 'Text size') + '</label><div class="segmented" role="group" aria-labelledby="fontSizeLabel">' +
+    [[36, t('Küçük', 'Small')], [46, t('Orta', 'Medium')], [58, t('Büyük', 'Large')], [72, t('Çok büyük', 'Extra large')]].map(function (o) {
+      return '<button data-font-size="' + o[0] + '" aria-pressed="' + (style.fontSize === o[0]) + '">' + o[1] + '</button>';
+    }).join('') + '</div>' +
     '<label for="placement">' + t('Çevirinin yeri', 'Translation position') + '</label><select id="placement" data-style="placement">' +
     [['Cover', t('İngilizce altyazının üstünü örter', 'Covers the original subtitle')], ['Above', t('İngilizce altyazının üstünde', 'Above the original')], ['Below', t('İngilizce altyazının altında', 'Below the original')], ['Fixed', t('Ekranın altında sabit', 'Fixed at the bottom')]]
       .map(function (o) { return '<option value="' + o[0] + '"' + (style.placement === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
 
     online(s) +
 
-    '<div class="card"><h2>' + t('Çeviri denemesi', 'Translation test') + '</h2>' + input('sample', t('İngilizce cümle', 'English sentence'), 'placeholder="We need to get out of here before sunrise."') +
-    '<div class="row" style="margin-top:12px">' + btn('translateTest', t('Çevir', 'Translate')) + '</div>' + err('translateTest') +
-    (extra.translation ? '<p style="margin-top:8px"><b>' + esc(extra.translation.text) + '</b> <span class="muted">' + extra.translation.ms + ' ms · ' + esc(extra.translation.engine) + '</span></p>' : '') + '</div>' +
-
-    '<div class="card"><h2>' + t('Kurulum', 'Setup') + '</h2><p class="muted">' +
-    (isXbox(s)
-      ? 'Xbox: ' + esc(s.xbox.selected ? s.xbox.selected.name + ' (' + s.xbox.selected.model + ')' : '-') + ' · ' +
-        t('ses: ', 'audio: ') + esc(s.xbox.audio) + ' · ' + esc(s.xbox.resolution) + ' · '
-      : 'PS5: ' + esc(s.console ? s.console.name + ' (' + s.console.host + ')' : '-') + ' · ') +
-    'TV: ' + esc(s.tv ? s.tv.name + ' (' + s.tv.host + ')' : '-') + '</p>' +
-    (s.tv ? tvAppLine(s) : '') + '<div class="row">' + btn('tvRefresh', t('TV uygulamasını denetle', 'Check the TV app')) +
+    '<div class="card"><h2>' + t('Kurulum', 'Setup') + '</h2>' + setup +
+    (s.tv && s.tvApp.kind !== 'UpToDate' ? tvAppLine(s) : '') +
+    '<div class="row">' + btn('tvRefresh', t('TV uygulamasını denetle', 'Check the TV app')) +
     (isXbox(s) && s.xbox.hasAccount ? btn('xboxSignOut', t('Microsoft hesabından çık', 'Sign out of Microsoft')) : '') +
-    btn('reset', t('Kurulumu sıfırla', 'Reset setup')) + '</div>' + err('tvRefresh') + err('xboxSignOut') + err('reset') +
-    (s.xbox && s.xbox.available && !s.running ? consoleKind(s) : '') + '</div>' +
+    btn('reset', t('Kurulumu sıfırla', 'Reset setup'), 'danger') + '</div>' + err('tvRefresh') + err('xboxSignOut') + err('reset') + '</div>' +
+    (s.xbox && s.xbox.available && !s.running ? consoleKind(s) : '') +
     pairingOpen() +
     '<div class="card"><details id="logBox"' + (extra.logOpen ? ' open' : '') + '><summary>' + t('Günlük', 'Log') + '</summary><pre id="log"></pre></details></div>';
+
+  return '<div class="home"><div class="side">' + side + '</div><div>' + main + '</div></div>';
 }
+function infoRow(name, value) { return '<div><dt>' + esc(name) + '</dt><dd>' + esc(value) + '</dd></div>'; }
 // Çevrimiçi çeviri: Gemini (AIza… ya da AQ.…), Claude (sk-ant-…) ya da DeepL anahtarı. Ulaşılamazsa satır yerel modelle çevrilir.
 function online(s) {
   var on = s.settings.onlineTranslation, engine = s.onlineEngine;
   var body = engine
-    ? '<p class="' + (on ? 'ok' : 'muted') + '">' + (on ? t('Açık: ', 'On: ') : t('Kapalı: ', 'Off: ')) + esc(engine === 'Claude' ? 'Claude Haiku' : engine === 'Gemini' ? 'Gemini (' + (s.geminiModel || '') + ')' : 'DeepL') + '</p>' +
-      '<div class="row">' + btn('onlineToggle', on ? t('Çevrimiçi çeviriyi kapat', 'Turn online translation off') : t('Çevrimiçi çeviriyi aç', 'Turn online translation on')) +
-      btn('onlineRemove', t('Anahtarı sil', 'Remove the key')) + '</div>'
+    ? '<button data-act="onlineToggle" class="switch-row" role="switch" aria-checked="' + on + '"' + (busy.onlineToggle ? ' disabled' : '') + '><span>' +
+        '<span class="tile-value" style="display:block">' + esc(engine === 'Claude' ? 'Claude Haiku' : engine === 'Gemini' ? 'Gemini' : 'DeepL') + '</span>' +
+        '<span class="muted">' + (on ? t('Açık', 'On') : t('Kapalı; satırları yerel model çevirir', 'Off; the local model translates')) + (engine === 'Gemini' && s.geminiModel ? ', ' + esc(s.geminiModel) : '') + '</span></span>' +
+        '<span class="track" aria-hidden="true"></span></button>' +
+      '<div class="row">' + btn('onlineRemove', t('Anahtarı sil', 'Remove the key'), 'ghost') + '</div>'
     : '<label for="onlineKey">' + t('Gemini API anahtarı (AIza… ya da AQ.…), Claude API anahtarı (sk-ant-…) ya da DeepL anahtarı', 'Gemini API key (AIza… or AQ.…), Claude API key (sk-ant-…) or DeepL key') + '</label>' +
       '<input type="password" id="onlineKey" autocomplete="off" value="' + esc(form.onlineKey || '') + '">' +
-      '<div class="row" style="margin-top:12px">' + btn('onlineSave', t('Kaydet ve dene', 'Save and check'), 'primary') + '</div>';
-  return '<div class="card"><h2>' + t('Çevrimiçi çeviri', 'Online translation') + '</h2>' +
+      '<div class="row">' + btn('onlineSave', t('Kaydet ve dene', 'Save and check'), 'primary') + '</div>';
+  return '<div class="card' + (engine && on ? ' active' : '') + '"><h2>' + t('Çevrimiçi çeviri', 'Online translation') + '</h2>' +
     '<p class="muted">' + t('Daha doğal ve genelde daha hızlı çeviri. Altyazı metinleri çeviri için anahtarın hizmetine gönderilir: Gemini\'de Google\'a, Claude\'da Anthropic\'e, DeepL\'de DeepL\'e. İnternet yoksa ya da yanıt 3 sn içinde gelmezse o satırı sunucudaki model çevirir.',
       'More natural and usually faster translation. Subtitle text is sent to the key\'s service for translation: Google for Gemini, Anthropic for Claude, DeepL for DeepL. Without internet, or if no answer comes within 3 s, the model on this server translates that line.') + '</p>' +
     '<p class="muted">' + t('Gemini anahtarını aistudio.google.com/apikey adresinden ücretsiz alabilirsiniz. Ücretsiz katmanda Google gönderilen metinleri ürünlerini geliştirmek için kullanabilir ve insanlar okuyabilir; dakikalık ya da günlük kota dolunca satırları yerel model çevirir.',
@@ -441,14 +637,15 @@ function tvAppLine(s) {
   return a.kind === 'UpToDate' ? '<p class="muted">' + t('TV uygulaması: ', 'TV app: ') + esc(a.version || '') + (s.devModeHoursLeft != null ? ' · ' + t('geliştirici modu ', 'developer mode ') + s.devModeHoursLeft + t(' saat', ' h') : '') + '</p>' : '';
 }
 function range(side, label, value) {
-  return '<label for="r-' + side + '">' + esc(label) + ' <span id="v-' + side + '">' + Math.round(value * 100) + '%</span></label><input type="range" id="r-' + side + '" data-region="' + side + '" min="0" max="100" step="1" value="' + Math.round(value * 100) + '">';
+  return '<div><label for="r-' + side + '">' + esc(label) + ' <span id="v-' + side + '">' + Math.round(value * 100) + '%</span></label><input type="range" id="r-' + side + '" data-region="' + side + '" min="0" max="100" step="1" value="' + Math.round(value * 100) + '"></div>';
 }
 
 // Durum değişmedikçe sayfa yeniden çizilmez; çizilirken yazılan metin ve odak korunur.
 function render(force) {
   if (!state) return;
   var html = pairingPrompt(state) + (state.step === 'Done' ? home(state) : wizard(state));
-  document.getElementById('meta').textContent = 'v' + state.version;
+  document.getElementById('meta').innerHTML = (isLive(state) ? '<span class="dot live"></span><b>' + t('Çevriliyor', 'Translating') + '</b>'
+    : state.running ? '<span class="dot Warning"></span><b>' + (state.paused ? t('Duraklatıldı', 'Paused') : t('Bağlanıyor', 'Connecting')) + '</b>' : '') + '<span>v' + esc(state.version) + '</span>';
   if (!force && html === lastRendered) return;
   var active = document.activeElement, id = active && active.id, start = id && active.selectionStart;
   if (id && active.type === 'range') return;   // sürgü sürüklenirken dokunma
@@ -497,6 +694,7 @@ document.addEventListener('click', function (e) {
   if (!el) return;
   if (el.dataset.pickConsole) { form.consoleHost = el.dataset.pickConsole; render(true); var pin = document.getElementById('pin'); if (pin) pin.focus(); return; }
   if (el.dataset.androidTv) { run('androidTv', 'POST', '/api/tv-app/android-tv', { host: el.dataset.androidTv }); return; }
+  if (el.dataset.fontSize) { run('settings', 'POST', '/api/settings', { style: Object.assign({}, state.settings.style, { fontSize: Number(el.dataset.fontSize) }) }); return; }
   if (el.dataset.kind) { run('kind', 'POST', '/api/console-kind', { kind: el.dataset.kind }); return; }
   if (el.dataset.hdmi) { form.hdmiTrying = Number(el.dataset.hdmi); run('hdmi', 'POST', '/api/hdmi', { input: form.hdmiTrying, confirmed: false }); return; }
   if (el.dataset.xboxId) { run('xboxSelect', 'POST', '/api/xbox/select', { id: el.dataset.xboxId }); return; }
