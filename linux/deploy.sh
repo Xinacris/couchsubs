@@ -99,7 +99,8 @@ remote "set -e; cd '$REMOTE_DIR'
   # Eski imaj derlemeden önce adla tutulur (containerd imaj deposunda etiketi kalkan imaj kimliğiyle etiketlenemez).
   old=\$(docker image inspect -f '{{.Id}}' $IMAGE:latest 2>/dev/null || true)
   [ -n \"\$old\" ] && docker tag $IMAGE:latest $IMAGE:old
-  docker build -f linux/Dockerfile -t $IMAGE:latest --build-arg COUCHSUBS_TV_RELEASE='${COUCHSUBS_TV_RELEASE:-latest}' .
+  # --provenance=false: her derlemede zaman damgalı kanıt eklenmesin; kaynak aynıysa imaj kimliği de aynı kalır.
+  docker build --provenance=false -f linux/Dockerfile -t $IMAGE:latest --build-arg COUCHSUBS_TV_RELEASE='${COUCHSUBS_TV_RELEASE:-latest}' .
   new=\$(docker image inspect -f '{{.Id}}' $IMAGE:latest)
   if [ -n \"\$old\" ]; then
     if [ \"\$old\" != \"\$new\" ]; then docker tag $IMAGE:old $IMAGE:previous; echo 'Önceki imaj: $IMAGE:previous'; fi
