@@ -84,7 +84,8 @@ COPY linux/xbox-bench.cjs /app/xbox-bench.cjs
 # (Playwright'ın bu sürüme uyan "headless shell" derlemesi) ve sistem kitaplıkları. Tarayıcı profili her bağlantıda
 # geçici klasörde açılır, kapanınca silinir.
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
-RUN ln -s /app/.playwright/node/*/node /usr/local/bin/node && node --version \
+# NuGet paketindeki Node yalnız sahibine çalıştırılabilir (0744) gelir; uygulama kullanıcısı da çalıştırabilsin.
+RUN chmod 755 /app/.playwright/node/*/node && ln -s /app/.playwright/node/*/node /usr/local/bin/node && node --version \
  && dotnet /app/couchsubs.dll --install-browser --with-deps >/dev/null \
  && rm -rf /var/lib/apt/lists/* /root/.local/share/CouchSubs && ls /ms-playwright
 # Eksik bir paylaşımlı kütüphane derleme sırasında yakalansın (çalışırken "PS5 kütüphanesi yok" demesin).
@@ -98,6 +99,8 @@ ENV COUCHSUBS_DATA=/data \
 VOLUME /data
 USER $APP_UID
 WORKDIR /app
+# Köprünün Node'u ve başsız Chromium uygulama kullanıcısıyla açılabiliyor mu (derleme adımları root çalışır, bunu yakalamaz).
+RUN node -e "require('/app/.playwright/package').chromium.launch().then(b => b.close()).catch(e => { console.error(e); process.exit(1); })"
 # 8788: panel, 8787: TV uygulamasının bağlandığı altyazı sunucusu (COUCHSUBS_SERVER_PORT ile değişir). PS5 ve TV'yi ağda bulabilmek için konteyner
 # ev ağına doğrudan bağlı çalışmalıdır (docker run --network host; bkz. linux/compose.yml).
 EXPOSE 8788 8787
