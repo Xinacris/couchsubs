@@ -1,0 +1,9 @@
+# Linux imajındaki CTranslate2 çalışma zamanı (CPython 3.12, manylinux x86_64). Windows'takiyle aynı sürümler
+# (windows/ct2/requirements.txt); yalnız tekerlek özetleri Linux'unkiler. Dockerfile şöyle kurar:
+# pip install --require-hashes --only-binary=:all: -r linux/ct2/requirements.txt
+ctranslate2==4.9.0 \
+    --hash=sha256:5d9b3edd73ba665f16a19cd3a498ce74fbfb6204bc0ac321f00f2600a41e8810
+numpy==2.5.4 \
+    --hash=sha256:fbde6962867ee75b48b0ee29b2b9372ec5d617799dbaf38e82dc0596f2f7738a
+pyyaml==6.0.3 \
+    --hash=sha256:ba1cc08a7ccde2d2ec775841541641e4548226580ab850948cbfda66a1befcdc

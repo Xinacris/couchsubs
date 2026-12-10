@@ -407,24 +407,40 @@ public sealed class LinuxServices : IAppServices, IDisposable
         public void Reconnect() => keeper.Reconnect();
     }
 
-    /// <summary>OPUS-MT modelleri; şimdilik yalnız İngilizce→Türkçe.</summary>
+    /// <summary>
+    /// OPUS-MT modelleri; şimdilik yalnız İngilizce→Türkçe. Windows'taki gibi CTranslate2 modeli (en-tr-ct2) ve
+    /// imajdaki /app/ct2 Python çalışma zamanı; eski "en-tr" klasörü yalnız belirteçleyici dosyalarını tutuyordu.
+    /// </summary>
     private sealed class MarianModel : ITranslationModel
     {
-        private readonly ModelStore englishTurkish = new(Path.Combine(AppPaths.Models, "en-tr"));
+        private readonly Ct2ModelStore englishTurkish = new(Path.Combine(AppPaths.Models, "en-tr-ct2"));
         private ITextTranslator? translator;
 
         public bool IsSupported(string source, string target) => source == "en" && target == "tr";
 
         public bool IsInstalled(string source, string target) => IsSupported(source, target) && englishTurkish.IsInstalled;
 
-        public Task DownloadAsync(string source, string target, IProgress<double> progress, CancellationToken cancellationToken) =>
-            englishTurkish.DownloadAsync(progress, cancellationToken);
+        public async Task DownloadAsync(string source, string target, IProgress<double> progress, CancellationToken cancellationToken)
+        {
+            await englishTurkish.DownloadAsync(progress, cancellationToken);
+            try
+            {
+                var old = Path.Combine(AppPaths.Models, "en-tr");
+                if (Directory.Exists(old)) Directory.Delete(old, recursive: true);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Log.Write("çeviri", $"eski model klasörü silinemedi: {error.Message}");
+            }
+        }
 
         // Model belleğe bir kez yüklenir; yükleme 1–3 sn sürdüğü için hemen arka planda başlar.
+        // İki çekirdekli sunucuda yazı tanıma ve Xbox oynatıcısı da çalıştığından iki iş parçacığı.
         public ITextTranslator Create(string source, string target)
         {
             if (translator is not null) return translator;
-            var marian = new MarianTranslator(englishTurkish.InstallDirectory);
+            var marian = new MarianTranslator(englishTurkish.InstallDirectory, cpuThreads: 2);
+            marian.EngineFailed += error => Log.Write("çeviri", $"yerel model açılamadı (CTranslate2): {error.Message}");
             _ = marian.WarmUpAsync();
             translator = new TimedTranslator(marian, "yerel model");
             return translator;

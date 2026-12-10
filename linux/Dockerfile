@@ -78,6 +78,17 @@ RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq 
       libtesseract5 tesseract-ocr-eng openssh-client ca-certificates libatomic1 >/dev/null \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=app /app /app
+# Ücretsiz (yerel) çeviri: Windows'taki gibi CTranslate2 Python alt sürecinde (windows/ct2/worker.py) çalışır.
+# Sürümler sabit, tekerlek özetleri denetlenir; yalnız derleme sırasında PyPI'den iner.
+COPY linux/ct2/requirements.txt /tmp/ct2-requirements.txt
+COPY windows/ct2/worker.py /app/ct2/worker.py
+RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+      python3 python3-venv >/dev/null \
+ && rm -rf /var/lib/apt/lists/* \
+ && python3 -m venv /app/ct2 \
+ && /app/ct2/bin/pip install -q --no-cache-dir --require-hashes --only-binary=:all: -r /tmp/ct2-requirements.txt \
+ && rm /tmp/ct2-requirements.txt \
+ && /app/ct2/bin/python3 -c "import ctranslate2; print('ctranslate2', ctranslate2.__version__)"
 # Xbox oynatıcısının bu sunucudaki CPU/bellek ölçümü: docker exec couchsubs node /app/xbox-bench.cjs 720 30
 COPY linux/xbox-bench.cjs /app/xbox-bench.cjs
 # Xbox: köprü (bridge.cjs) Playwright'ın getirdiği Node ile çalışır (ayrı Node kurulmaz); oynatıcı için başsız Chromium

@@ -56,7 +56,8 @@ internal sealed class Ct2MarianEngine : ISentenceEngine
     {
         var runtime = Environment.GetEnvironmentVariable("COUCHSUBS_CT2_RUNTIME")
             ?? Path.Combine(AppContext.BaseDirectory, "ct2");
-        var python = Path.Combine(runtime, "python.exe");
+        // Windows'ta gömülü CPython; Linux imajında aynı klasördeki sanal ortam (linux/Dockerfile).
+        var python = OperatingSystem.IsWindows() ? Path.Combine(runtime, "python.exe") : Path.Combine(runtime, "bin", "python3");
         var script = Path.Combine(runtime, "worker.py");
         if (!File.Exists(python) || !File.Exists(script))
             throw new FileNotFoundException("CTranslate2 runtime is missing", !File.Exists(python) ? python : script);
@@ -73,6 +74,8 @@ internal sealed class Ct2MarianEngine : ISentenceEngine
             WorkingDirectory = runtime,
         };
         info.Environment["PYTHONIOENCODING"] = "utf-8";
+        // Linux imajı Tesseract için OMP_THREAD_LIMIT=1 koyar; CTranslate2'nin intra_threads ayarını da 1'e kısmasın.
+        info.Environment.Remove("OMP_THREAD_LIMIT");
         if (device == "cuda" && cudaDirectory is not null)
         {
             info.Environment["COUCHSUBS_CUDA_DIR"] = cudaDirectory;
