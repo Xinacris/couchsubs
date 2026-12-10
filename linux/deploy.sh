@@ -38,9 +38,10 @@ fi
 if [ "$MODE" = rollback ]; then
   remote "set -e; cd '$REMOTE_DIR'
     docker image inspect $IMAGE:previous >/dev/null 2>&1 || { echo 'Geri dönülecek önceki imaj yok ($IMAGE:previous).'; exit 1; }
-    current=\$(docker image inspect -f '{{.Id}}' $IMAGE:latest 2>/dev/null || true)
+    # containerd imaj deposunda etiketi kalkan imaj kimliğiyle etiketlenemez; takas ad üzerinden yapılır.
+    docker tag $IMAGE:latest $IMAGE:swap 2>/dev/null || true
     docker tag $IMAGE:previous $IMAGE:latest
-    [ -n \"\$current\" ] && docker tag \"\$current\" $IMAGE:previous
+    if docker image inspect $IMAGE:swap >/dev/null 2>&1; then docker tag $IMAGE:swap $IMAGE:previous; docker image rm $IMAGE:swap >/dev/null; fi
     docker compose -f linux/compose.yml up -d --no-build
     echo 'Önceki imaja dönüldü (yeniden --rollback ile ileri alınır).'"
   exit 0
@@ -95,10 +96,15 @@ fi
 # Derlenen imaj öncekinden farklıysa önceki "previous" olarak saklanır (--rollback). Aynı kaynakla yeniden çalıştırmak
 # önbellekten aynı imajı verir; bir şey değişmez.
 remote "set -e; cd '$REMOTE_DIR'
+  # Eski imaj derlemeden önce adla tutulur (containerd imaj deposunda etiketi kalkan imaj kimliğiyle etiketlenemez).
   old=\$(docker image inspect -f '{{.Id}}' $IMAGE:latest 2>/dev/null || true)
+  [ -n \"\$old\" ] && docker tag $IMAGE:latest $IMAGE:old
   docker build -f linux/Dockerfile -t $IMAGE:latest --build-arg COUCHSUBS_TV_RELEASE='${COUCHSUBS_TV_RELEASE:-latest}' .
   new=\$(docker image inspect -f '{{.Id}}' $IMAGE:latest)
-  if [ -n \"\$old\" ] && [ \"\$old\" != \"\$new\" ]; then docker tag \"\$old\" $IMAGE:previous; echo 'Önceki imaj: $IMAGE:previous'; fi
+  if [ -n \"\$old\" ]; then
+    if [ \"\$old\" != \"\$new\" ]; then docker tag $IMAGE:old $IMAGE:previous; echo 'Önceki imaj: $IMAGE:previous'; fi
+    docker image rm $IMAGE:old >/dev/null
+  fi
   touch linux/.env
   docker compose -f linux/compose.yml up -d --no-build
   docker image prune -f >/dev/null
