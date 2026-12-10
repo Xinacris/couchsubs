@@ -52,6 +52,7 @@ PATHS="linux/Dockerfile linux/compose.yml linux/build.sh linux/fetch-androidtv-a
   linux/CouchSubs.Linux linux/CouchSubs.Linux.Tests .dockerignore
   design core/Sources/CouchSubsCore/Resources mac/CouchSubs/Resources/Localizable.xcstrings
   remoteplay/Tests/RemotePlayTests/Fixtures/sample-1080p.h264
+  linux/ct2 windows/ct2
   windows/Directory.Build.props windows/src windows/native windows/xbox-bridge tv-webos third-party"
 
 # chiaki-ng alt modülleri ve yamaları yerelde hazırlanır (linux/build.sh ile aynı; zaten hazırsa bir şey yapmaz).
