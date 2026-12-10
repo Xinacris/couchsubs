@@ -80,6 +80,8 @@ COUCHSUBS_XBOX_AUDIO=off
 COUCHSUBS_XBOX_RESOLUTION=720
 # Sunucu yeniden başlayınca çeviri kendiliğinden başlasın: 1 (konsolu uyandırır; varsayılan 0)
 COUCHSUBS_AUTOSTART=0
+# Gemini anahtarıyla çevrimiçi çeviride model; boş bırakılırsa ücretsiz katmanın en ucuzu (Flash-Lite)
+# COUCHSUBS_GEMINI_MODEL=gemini-3.6-flash
 ```
 
 Dosyayı değiştirdikten sonra `./linux/deploy.sh kullanici@sunucu` komutunu yeniden çalıştırın ya da sunucuda

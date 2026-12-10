@@ -406,24 +406,32 @@ function home(s) {
     pairingOpen() +
     '<div class="card"><details id="logBox"' + (extra.logOpen ? ' open' : '') + '><summary>' + t('Günlük', 'Log') + '</summary><pre id="log"></pre></details></div>';
 }
-// Çevrimiçi çeviri: Claude (sk-ant-…) ya da DeepL anahtarı. Ulaşılamazsa satır yerel modelle çevrilir.
+// Çevrimiçi çeviri: Gemini (AIza…), Claude (sk-ant-…) ya da DeepL anahtarı. Ulaşılamazsa satır yerel modelle çevrilir.
 function online(s) {
   var on = s.settings.onlineTranslation, engine = s.onlineEngine;
   var body = engine
-    ? '<p class="' + (on ? 'ok' : 'muted') + '">' + (on ? t('Açık: ', 'On: ') : t('Kapalı: ', 'Off: ')) + esc(engine === 'Claude' ? 'Claude Haiku' : 'DeepL') + '</p>' +
+    ? '<p class="' + (on ? 'ok' : 'muted') + '">' + (on ? t('Açık: ', 'On: ') : t('Kapalı: ', 'Off: ')) + esc(engine === 'Claude' ? 'Claude Haiku' : engine === 'Gemini' ? 'Gemini (' + (s.geminiModel || '') + ')' : 'DeepL') + '</p>' +
       '<div class="row">' + btn('onlineToggle', on ? t('Çevrimiçi çeviriyi kapat', 'Turn online translation off') : t('Çevrimiçi çeviriyi aç', 'Turn online translation on')) +
       btn('onlineRemove', t('Anahtarı sil', 'Remove the key')) + '</div>'
-    : '<label for="onlineKey">' + t('Claude API anahtarı (sk-ant-…) ya da DeepL anahtarı', 'Claude API key (sk-ant-…) or DeepL key') + '</label>' +
+    : '<label for="onlineKey">' + t('Gemini API anahtarı (AIza…), Claude API anahtarı (sk-ant-…) ya da DeepL anahtarı', 'Gemini API key (AIza…), Claude API key (sk-ant-…) or DeepL key') + '</label>' +
       '<input type="password" id="onlineKey" autocomplete="off" value="' + esc(form.onlineKey || '') + '">' +
       '<div class="row" style="margin-top:12px">' + btn('onlineSave', t('Kaydet ve dene', 'Save and check'), 'primary') + '</div>';
   return '<div class="card"><h2>' + t('Çevrimiçi çeviri', 'Online translation') + '</h2>' +
-    '<p class="muted">' + t('Daha doğal ve genelde daha hızlı çeviri. Altyazı metinleri çeviri için Anthropic\'e (ya da DeepL\'e) gönderilir; internet yoksa ya da yanıt 3 sn içinde gelmezse o satırı sunucudaki model çevirir.',
-      'More natural and usually faster translation. Subtitle text is sent to Anthropic (or DeepL) for translation; without internet, or if no answer comes within 3 s, the model on this server translates that line.') + '</p>' +
+    '<p class="muted">' + t('Daha doğal ve genelde daha hızlı çeviri. Altyazı metinleri çeviri için anahtarın hizmetine gönderilir: Gemini\'de Google\'a, Claude\'da Anthropic\'e, DeepL\'de DeepL\'e. İnternet yoksa ya da yanıt 3 sn içinde gelmezse o satırı sunucudaki model çevirir.',
+      'More natural and usually faster translation. Subtitle text is sent to the key\'s service for translation: Google for Gemini, Anthropic for Claude, DeepL for DeepL. Without internet, or if no answer comes within 3 s, the model on this server translates that line.') + '</p>' +
+    '<p class="muted">' + t('Gemini anahtarını aistudio.google.com/apikey adresinden ücretsiz alabilirsiniz. Ücretsiz katmanda Google gönderilen metinleri ürünlerini geliştirmek için kullanabilir ve insanlar okuyabilir; dakikalık ya da günlük kota dolunca satırları yerel model çevirir.',
+      'You can get a free Gemini key at aistudio.google.com/apikey. On the free tier Google may use the text sent to improve its products, and people may read it; when the per-minute or daily quota is used up, the local model translates the lines.') + '</p>' +
     body + err('onlineSave') + err('onlineToggle') + err('onlineRemove') +
     (extra.onlineCheck ? '<p class="error" role="alert">' + esc(extra.onlineCheck) + '</p>' : '') + '</div>';
 }
-function onlineState(code) {
+function onlineState(code, key) {
+  key = (key || '').trim();
+  // Gemini anahtarı biçim denetimi sunucuda istek göndermeden yapılır: "AIza" + 35 karakter.
+  if (code === 'Invalid' && key.indexOf('AIza') === 0 && !/^AIza[0-9A-Za-z_-]{35}$/.test(key))
+    return t('Gemini anahtarı AIza ile başlayan 39 karakterdir; eksik ya da fazla kopyalanmış olabilir.', 'A Gemini key is 39 characters starting with AIza; it may have been copied incompletely.');
   return code === 'Invalid' ? t('Anahtar geçersiz.', 'The key is not valid.')
+    : code === 'Busy' ? t('Hizmet şu an yoğun ya da dakikalık sınırda; birazdan yeniden deneyin.', 'The service is busy or at its per-minute limit; try again shortly.')
+    : code === 'ModelRejected' ? t('Hizmet modeli kabul etmedi (COUCHSUBS_GEMINI_MODEL).', 'The service rejected the model (COUCHSUBS_GEMINI_MODEL).')
     : code === 'QuotaExceeded' ? t('Kota ya da hız sınırı dolu.', 'Quota or rate limit reached.')
     : code === 'Unreachable' ? t('Hizmete ulaşılamadı; internet bağlantısını kontrol edin.', 'The service could not be reached; check the internet connection.') : '';
 }
@@ -527,7 +535,7 @@ document.addEventListener('click', function (e) {
       delete extra.onlineCheck;
       run('onlineSave', 'POST', '/api/deepl', { key: form.onlineKey || '' }, function (r) {
         if (r.state === 'Valid' || r.state === 'QuotaExceeded') form.onlineKey = '';
-        extra.onlineCheck = r.state === 'Valid' ? '' : onlineState(r.state);
+        extra.onlineCheck = r.state === 'Valid' ? '' : onlineState(r.state, form.onlineKey);
       });
       break;
     case 'onlineToggle': run('onlineToggle', 'POST', '/api/settings', { onlineTranslation: !state.settings.onlineTranslation }); break;

@@ -35,12 +35,20 @@ public sealed class LinuxServices : IAppServices, IDisposable
     /// <summary>Sunucu kapanıyor: açık Xbox oturumu Xbox hizmetinde kapatılır (XboxBridge "shutdown"), köprü durur.</summary>
     public void Dispose() => (Xbox as IDisposable)?.Dispose();
 
-    // Paneldeki çevrimiçi çeviri anahtarı Claude (sk-ant-…) ya da DeepL olabilir.
-    public ITextTranslator? MakeOnlineTranslator(string key, ITextTranslator? fallback) =>
-        ClaudeTranslator.IsClaudeKey(key) ? new ClaudeTranslator(key, fallback) : new DeepLTranslator(key, fallback);
+    // Paneldeki çevrimiçi çeviri anahtarı Gemini (AIza…), Claude (sk-ant-…) ya da DeepL olabilir.
+    public ITextTranslator? MakeOnlineTranslator(string key, ITextTranslator? fallback) => OnlineKeys.Engine(key) switch
+    {
+        OnlineKeys.Gemini => new GeminiTranslator(key, fallback),
+        OnlineKeys.Claude => new ClaudeTranslator(key, fallback),
+        _ => new DeepLTranslator(key, fallback),
+    };
 
-    public Task<OnlineKeyCheck> CheckOnlineKeyAsync(string key) =>
-        ClaudeTranslator.IsClaudeKey(key) ? ClaudeTranslator.CheckAsync(key) : DeepLTranslator.CheckAsync(key);
+    public Task<OnlineKeyCheck> CheckOnlineKeyAsync(string key) => OnlineKeys.Engine(key) switch
+    {
+        OnlineKeys.Gemini => GeminiTranslator.CheckAsync(key),
+        OnlineKeys.Claude => ClaudeTranslator.CheckAsync(key),
+        _ => DeepLTranslator.CheckAsync(key),
+    };
 
     public Task<IReadOnlyList<ConsoleInfo>> DiscoverConsolesAsync() => ConsoleDiscovery.DiscoverAsync();
 

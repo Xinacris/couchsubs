@@ -44,7 +44,10 @@ Ortam değişkenleri: `COUCHSUBS_LANG` (`tr`/`en`, sunucunun hata iletileri), `C
 `COUCHSUBS_SERVER_PORT` (altyazı sunucusunun portu; 8787 sunucuda başka bir serviste kullanılıyorsa),
 `COUCHSUBS_AUTOSTART=1` (sunucu yeniden başlayınca çeviri kendiliğinden sürer; dinlenme modundaki PS5'i de
 uyandırdığı için varsayılan kapalıdır; Xbox'ta da konsolu uyandırır), `COUCHSUBS_XBOX_AUDIO` (`off` varsayılan, `alsa`,
-`strip`; Xbox uzaktan oynatırken TV'nin sesini kapatır, bkz. plan), `COUCHSUBS_XBOX_RESOLUTION` (`720` varsayılan, `1080`).
+`strip`; Xbox uzaktan oynatırken TV'nin sesini kapatır, bkz. plan), `COUCHSUBS_XBOX_RESOLUTION` (`720` varsayılan, `1080`),
+`COUCHSUBS_GEMINI_MODEL` (Gemini anahtarıyla çevrimiçi çeviride model; boşsa ücretsiz katmanın en ucuzu, ör. `gemini-3.5-flash-lite`).
+Paneldeki çevrimiçi çeviri anahtarı Gemini (`AIza…`), Claude (`sk-ant-…`) ya da DeepL olabilir; Gemini'nin ücretsiz katmanında
+kota dolunca satırları yerel model çevirir ve Google'ın bildirdiği süre boyunca Gemini denenmez.
 Ortak havuz ve kullanım istatistikleri Linux sürümünde gönderilmez.
 
 **TV'ler.** LG ve Samsung panelde **TV'leri ara** ile bulunur; bulunmazsa adresi elle yazılır (TV'ye LG mi Samsung mu

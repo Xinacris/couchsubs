@@ -26,6 +26,8 @@ services:
       COUCHSUBS_XBOX_RESOLUTION: ${COUCHSUBS_XBOX_RESOLUTION:-720}
       # Sunucu yeniden başlayınca çeviri kendiliğinden sürsün (1). Varsayılan kapalı: açıkken konsolu (PS5/Xbox) uyandırır.
       COUCHSUBS_AUTOSTART: ${COUCHSUBS_AUTOSTART:-0}
+      # Gemini anahtarıyla çevrimiçi çeviride model (ai-models.json listesinden); boşsa ücretsiz katmanın en ucuzu.
+      COUCHSUBS_GEMINI_MODEL: ${COUCHSUBS_GEMINI_MODEL:-}
     # COUCHSUBS_XBOX_AUDIO=alsa için ses aygıtı (konteyner kullanıcısı audio grubunda olmalı: group_add).
     # devices:
     #   - /dev/snd:/dev/snd

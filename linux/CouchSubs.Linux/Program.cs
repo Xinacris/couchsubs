@@ -221,13 +221,15 @@ internal static class Panel
         hasFrame = c.LastFrame is not null,
         hasDeepLKey = c.HasDeepLKey,
         onlineEngine = OnlineEngine(OnlineKey()),
+        // Gemini'de kullanılan model (COUCHSUBS_GEMINI_MODEL ya da ücretsiz katmanın en ucuzu); panelde gösterilir.
+        geminiModel = GeminiTranslator.ModelId(),
         settings =new { c.Settings.Region, c.Settings.Style, c.Settings.SourceLanguage, c.Settings.TargetLanguage, c.Settings.OnlineTranslation },
     };
 
     /// <summary>Kayıtlı çevrimiçi çeviri anahtarı (anahtarın kendisi panele hiç dönmez).</summary>
     private static string? OnlineKey() => FileAppStore.Default.Load<string>(StoreKeys.DeepLKey) is { Length: > 0 } key ? key : null;
 
-    private static string? OnlineEngine(string? key) => key is null ? null : ClaudeTranslator.IsClaudeKey(key) ? "Claude" : "DeepL";
+    private static string? OnlineEngine(string? key) => key is null ? null : OnlineKeys.Engine(key);
 
     private static bool Valid(CropRegion region) =>
         region is { Top: >= 0, Left: >= 0, Bottom: <= 1, Right: <= 1 } && region.Bottom - region.Top >= 0.05 && region.Right - region.Left >= 0.1;
