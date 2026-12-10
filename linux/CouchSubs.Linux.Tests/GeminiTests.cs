@@ -147,6 +147,60 @@ public sealed class GeminiTranslatorTests
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(3), watch.Elapsed.ToString());
     }
 
+    [Fact]
+    public async Task GeminiSuresindeYanitlarsaOnunCevirisiGosterilir()
+    {
+        var fake = new FakeGemini(async (_, token) =>
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(150), token);
+            return FakeGemini.Json(HttpStatusCode.OK, Ok("Gidelim."));
+        });
+        using var gemini = Make(5, fake, new Local(), timeout: TimeSpan.FromSeconds(2));
+        Assert.Equal("Gidelim.", await gemini.TranslateAsync("Let's go."));
+    }
+
+    [Fact]
+    public async Task YerelModelGeminiyiBeklemedenCalisir()
+    {
+        // Yerel model Gemini ile aynı anda başlar: toplam süre bekleme süresi + yerel süre değil, en çok bekleme süresi kadar.
+        var fake = new FakeGemini(async (_, token) =>
+        {
+            await Task.Delay(TimeSpan.FromSeconds(10), token);
+            return FakeGemini.Json(HttpStatusCode.OK, Ok("Geç."));
+        });
+        using var gemini = Make(6, fake, new SlowLocal(TimeSpan.FromMilliseconds(400)), timeout: TimeSpan.FromMilliseconds(500));
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Equal("yerel: Late.", await gemini.TranslateAsync("Late."));
+        Assert.True(watch.Elapsed < TimeSpan.FromMilliseconds(850), watch.Elapsed.ToString());
+    }
+
+    [Fact]
+    public async Task YerelModelHataVerirseGeminiBeklenir()
+    {
+        var fake = new FakeGemini(async (_, token) =>
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(400), token);
+            return FakeGemini.Json(HttpStatusCode.OK, Ok("Gidelim."));
+        });
+        using var gemini = Make(7, fake, new BrokenLocal(), timeout: TimeSpan.FromMilliseconds(100));
+        Assert.Equal("Gidelim.", await gemini.TranslateAsync("Let's go."));
+    }
+
+    private sealed class SlowLocal(TimeSpan delay) : ITextTranslator
+    {
+        public async Task<string> TranslateAsync(string text, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(delay, cancellationToken);
+            return "yerel: " + text;
+        }
+    }
+
+    private sealed class BrokenLocal : ITextTranslator
+    {
+        public Task<string> TranslateAsync(string text, CancellationToken cancellationToken = default) =>
+            Task.FromException<string>(new InvalidOperationException("model yok"));
+    }
+
     private sealed class Local : ITextTranslator
     {
         public Task<string> TranslateAsync(string text, CancellationToken cancellationToken = default) => Task.FromResult("yerel: " + text);

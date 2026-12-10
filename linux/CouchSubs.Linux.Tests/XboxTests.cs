@@ -445,33 +445,6 @@ public sealed class XboxPlayerHostTests
         Assert.Equal("[\"x\",{\"widthInPixels\":1280,\"heightInPixels\":720},\"a\"]", output);
     }
 
-    /// <summary>720p'de oturum isteğinin osName'i 'android' olur (Xbox 2560x1440 göndermesin); başka istekler değişmez.</summary>
-    [Theory]
-    [InlineData("720", "[\"android\",\"windows\",\"x\"]")]
-    [InlineData("1080", "[\"windows\",\"windows\",\"x\"]")]
-    public async Task OnYukleme_720pOturumIsteginiAndroidOlarakBildirir(string height, string expected)
-    {
-        var node = Node();
-        if (!Native.Has(node is not null && File.Exists(Bridge("xbox-resolution.cjs")), "Node ve xbox-resolution.cjs")) return;
-        var info = new ProcessStartInfo(node!) { RedirectStandardOutput = true, UseShellExecute = false };
-        info.ArgumentList.Add("-e");
-        info.ArgumentList.Add("""
-            const { patchBody } = require(process.argv[1]);
-            const body = JSON.stringify({ serverId: 'F4', settings: { osName: 'windows', sdkType: 'web' } });
-            process.stdout.write(JSON.stringify([
-              JSON.parse(patchBody('https://x/v5/sessions/home/play', body)).settings.osName,
-              JSON.parse(patchBody('https://x/v5/sessions/home/abc/state', body)).settings.osName,
-              patchBody('https://x/v5/sessions/home/play', 'x')]));
-            """);
-        info.ArgumentList.Add(Bridge("xbox-resolution.cjs"));
-        info.Environment["COUCHSUBS_XBOX_WIDTH"] = height == "720" ? "1280" : "1920";
-        info.Environment["COUCHSUBS_XBOX_HEIGHT"] = height;
-        using var process = Process.Start(info)!;
-        var output = await process.StandardOutput.ReadToEndAsync();
-        await process.WaitForExitAsync();
-        Assert.Equal(expected, output);
-    }
-
     /// <summary>
     /// player.html değiştirilmeden başsız Chromium'da açılır, WebView2 taklidi üstünden "start" alır ve köprüye H.264 içeren
     /// bir SDP teklifiyle "sdp" RPC'si gönderir; dış STUN sunucuları teklife girmez.

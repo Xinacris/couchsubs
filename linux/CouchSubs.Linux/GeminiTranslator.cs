@@ -34,8 +34,13 @@ internal sealed class GeminiTranslator : ITextTranslator, IOnlineTranslator, IDi
     internal const string AuthKeyPrefix = "AQ.";
     private const int AuthKeyMinLength = 30;
     internal const string QuotaMessage = "Gemini kotası doldu, yerel model kullanılıyor";
-    /// <summary>Altyazı bundan geç gelirse anlamını yitirir; yerel model devralır (ClaudeTranslator ile aynı).</summary>
-    internal static readonly TimeSpan LineTimeout = TimeSpan.FromSeconds(3);
+    /// <summary>
+    /// Gemini'nin satır için beklendiği süre; yerel model aynı anda çevirir ve Gemini yetişmezse onunki gösterilir.
+    /// Ölçülen: Flash-Lite 0,4–1,5 sn (bazen 3 sn'yi aşıyor), yerel CTranslate2 0,2–0,7 sn.
+    /// </summary>
+    internal static readonly TimeSpan LineTimeout = TimeSpan.FromSeconds(1.2);
+    /// <summary>Yerel model yoksa ya da hata verirse Gemini'ye tanınan süre (ClaudeTranslator ile aynı).</summary>
+    internal static readonly TimeSpan OnlyOnlineTimeout = TimeSpan.FromSeconds(3);
     /// <summary>429 bekleme süresi bildirmezse (ya da gün kotası değilse) bu kadar beklenir.</summary>
     internal static readonly TimeSpan DefaultBackoff = TimeSpan.FromSeconds(60);
     /// <summary>Gün kotası dolunca Gemini bu süre denenmez (gece yarısı Pasifik'te sıfırlanır; saatte bir bakılır).</summary>
@@ -131,23 +136,55 @@ internal sealed class GeminiTranslator : ITextTranslator, IOnlineTranslator, IDi
     public async Task<string> TranslateAsync(string text, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(text);
-        if (Resting && fallback is not null) return await fallback.TranslateAsync(text, cancellationToken);
-
         var started = Environment.TickCount64;
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(lineTimeout);
+        if (fallback is null)
+        {
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            limit.CancelAfter(OnlyOnlineTimeout);
+            var only = await inner.TranslateAsync(text, limit.Token);
+            NoteOutcome(Environment.TickCount64 - started);
+            return only;
+        }
+        if (Resting) return await fallback.TranslateAsync(text, cancellationToken);
+        if (inner.CachedTranslation(text) is { } cached) return cached;
+
+        // Yarış: Gemini ile yerel model aynı anda başlar. Gemini süresi içinde yanıtlarsa onun çevirisi, yoksa
+        // (zaten hazırlanmış) yerel çeviri gösterilir; eskiden yerel model ancak 3 sn bekledikten sonra başlıyordu.
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var online = inner.TranslateAsync(text, stop.Token);
+        var local = fallback.TranslateAsync(text, cancellationToken);
+        if (await Task.WhenAny(online, Task.Delay(lineTimeout, cancellationToken)) == online && online.IsCompletedSuccessfully)
+        {
+            NoteOutcome(Environment.TickCount64 - started);
+            Observe(local);
+            return online.Result;
+        }
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            var translated = await inner.TranslateAsync(text, timeout.Token);
+            var translated = await local;
+            if (!online.IsCompleted)
+            {
+                stop.Cancel();
+                Log.Write("çeviri", $"Gemini {lineTimeout.TotalSeconds:0.#} sn içinde yanıt vermedi; yerel çeviri gösterildi");
+            }
+            Observe(online);
+            return translated;
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Yerel model hazır değil (indirilmemiş, açılamadı): Gemini'ye eski 3 sn'lik süre tanınır.
+            var left = OnlyOnlineTimeout - TimeSpan.FromMilliseconds(Environment.TickCount64 - started);
+            stop.CancelAfter(left > TimeSpan.Zero ? left : TimeSpan.FromMilliseconds(1));
+            var translated = await online;
             NoteOutcome(Environment.TickCount64 - started);
             return translated;
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && fallback is not null)
-        {
-            Log.Write("çeviri", $"Gemini kullanılamadı ({lineTimeout.TotalSeconds:0.#} sn içinde yanıt yok); yerel model çeviriyor");
-            return await fallback.TranslateAsync(text, cancellationToken);
-        }
     }
+
+    /// <summary>Kullanılmayan yarış kolunun hatası gözlenmemiş görev hatası olarak kalmasın.</summary>
+    private static void Observe(Task task) =>
+        task.ContinueWith(static t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
 
     public Task<IReadOnlyList<string>> TranslateAllAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken = default) =>
         Resting && fallback is not null ? fallback.TranslateAllAsync(texts, cancellationToken) : inner.TranslateAllAsync(texts, cancellationToken);
