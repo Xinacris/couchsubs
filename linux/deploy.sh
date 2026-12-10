@@ -57,7 +57,13 @@ PATHS="linux/Dockerfile linux/compose.yml linux/build.sh linux/fetch-androidtv-a
 if [ ! -f third-party/chiaki-ng/CMakeLists.txt ] || [ "$MODE" != dry ]; then
   git submodule update --init --depth 1 third-party/chiaki-ng
   git -C third-party/chiaki-ng submodule update --init --depth 1 third-party/nanopb third-party/jerasure third-party/gf-complete third-party/curl
-  sh scripts/patch-chiaki.sh >/dev/null
+  # Yamalar birbirinin bağlamını değiştirdiği için patch-chiaki.sh ikinci kez çalışınca hata verir;
+  # alt modül temizse yamalanır, değişiklik varsa daha önce yamalanmış sayılır.
+  if git -C third-party/chiaki-ng diff --quiet; then
+    sh scripts/patch-chiaki.sh >/dev/null
+  else
+    echo "chiaki-ng zaten yamalı; yamalar atlandı."
+  fi
 fi
 
 RSYNC_OPTS="-azR --delete --delete-excluded --human-readable
