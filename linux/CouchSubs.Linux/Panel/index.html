@@ -406,14 +406,14 @@ function home(s) {
     pairingOpen() +
     '<div class="card"><details id="logBox"' + (extra.logOpen ? ' open' : '') + '><summary>' + t('Günlük', 'Log') + '</summary><pre id="log"></pre></details></div>';
 }
-// Çevrimiçi çeviri: Gemini (AIza…), Claude (sk-ant-…) ya da DeepL anahtarı. Ulaşılamazsa satır yerel modelle çevrilir.
+// Çevrimiçi çeviri: Gemini (AIza… ya da AQ.…), Claude (sk-ant-…) ya da DeepL anahtarı. Ulaşılamazsa satır yerel modelle çevrilir.
 function online(s) {
   var on = s.settings.onlineTranslation, engine = s.onlineEngine;
   var body = engine
     ? '<p class="' + (on ? 'ok' : 'muted') + '">' + (on ? t('Açık: ', 'On: ') : t('Kapalı: ', 'Off: ')) + esc(engine === 'Claude' ? 'Claude Haiku' : engine === 'Gemini' ? 'Gemini (' + (s.geminiModel || '') + ')' : 'DeepL') + '</p>' +
       '<div class="row">' + btn('onlineToggle', on ? t('Çevrimiçi çeviriyi kapat', 'Turn online translation off') : t('Çevrimiçi çeviriyi aç', 'Turn online translation on')) +
       btn('onlineRemove', t('Anahtarı sil', 'Remove the key')) + '</div>'
-    : '<label for="onlineKey">' + t('Gemini API anahtarı (AIza…), Claude API anahtarı (sk-ant-…) ya da DeepL anahtarı', 'Gemini API key (AIza…), Claude API key (sk-ant-…) or DeepL key') + '</label>' +
+    : '<label for="onlineKey">' + t('Gemini API anahtarı (AIza… ya da AQ.…), Claude API anahtarı (sk-ant-…) ya da DeepL anahtarı', 'Gemini API key (AIza… or AQ.…), Claude API key (sk-ant-…) or DeepL key') + '</label>' +
       '<input type="password" id="onlineKey" autocomplete="off" value="' + esc(form.onlineKey || '') + '">' +
       '<div class="row" style="margin-top:12px">' + btn('onlineSave', t('Kaydet ve dene', 'Save and check'), 'primary') + '</div>';
   return '<div class="card"><h2>' + t('Çevrimiçi çeviri', 'Online translation') + '</h2>' +
@@ -426,9 +426,9 @@ function online(s) {
 }
 function onlineState(code, key) {
   key = (key || '').trim();
-  // Gemini anahtarı biçim denetimi sunucuda istek göndermeden yapılır: "AIza" + 35 karakter.
-  if (code === 'Invalid' && key.indexOf('AIza') === 0 && !/^AIza[0-9A-Za-z_-]{35}$/.test(key))
-    return t('Gemini anahtarı AIza ile başlayan 39 karakterdir; eksik ya da fazla kopyalanmış olabilir.', 'A Gemini key is 39 characters starting with AIza; it may have been copied incompletely.');
+  // Gemini anahtarı biçim denetimi sunucuda istek göndermeden yapılır: "AIza" + 35 ya da "AQ." + en az 27 karakter.
+  if (code === 'Invalid' && ((key.indexOf('AIza') === 0 && !/^AIza[0-9A-Za-z_-]{35}$/.test(key)) || (key.indexOf('AQ.') === 0 && !/^AQ\.[0-9A-Za-z._-]{27,}$/.test(key))))
+    return t('Gemini anahtarı eksik ya da fazla kopyalanmış olabilir (AIza… 39 karakterdir, AQ.… daha uzundur); AI Studio\'dan yeniden kopyalayın.', 'The Gemini key may have been copied incompletely (AIza… is 39 characters, AQ.… is longer); copy it again from AI Studio.');
   return code === 'Invalid' ? t('Anahtar geçersiz.', 'The key is not valid.')
     : code === 'Busy' ? t('Hizmet şu an yoğun ya da dakikalık sınırda; birazdan yeniden deneyin.', 'The service is busy or at its per-minute limit; try again shortly.')
     : code === 'ModelRejected' ? t('Hizmet modeli kabul etmedi (COUCHSUBS_GEMINI_MODEL).', 'The service rejected the model (COUCHSUBS_GEMINI_MODEL).')

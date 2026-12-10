@@ -46,7 +46,7 @@ Ortam değişkenleri: `COUCHSUBS_LANG` (`tr`/`en`, sunucunun hata iletileri), `C
 uyandırdığı için varsayılan kapalıdır; Xbox'ta da konsolu uyandırır), `COUCHSUBS_XBOX_AUDIO` (`off` varsayılan, `alsa`,
 `strip`; Xbox uzaktan oynatırken TV'nin sesini kapatır, bkz. plan), `COUCHSUBS_XBOX_RESOLUTION` (`720` varsayılan, `1080`),
 `COUCHSUBS_GEMINI_MODEL` (Gemini anahtarıyla çevrimiçi çeviride model; boşsa ücretsiz katmanın en ucuzu, ör. `gemini-3.5-flash-lite`).
-Paneldeki çevrimiçi çeviri anahtarı Gemini (`AIza…`), Claude (`sk-ant-…`) ya da DeepL olabilir; Gemini'nin ücretsiz katmanında
+Paneldeki çevrimiçi çeviri anahtarı Gemini (`AIza…` ya da AI Studio'nun yeni `AQ.…` anahtarı), Claude (`sk-ant-…`) ya da DeepL olabilir; Gemini'nin ücretsiz katmanında
 kota dolunca satırları yerel model çevirir ve Google'ın bildirdiği süre boyunca Gemini denenmez.
 Ortak havuz ve kullanım istatistikleri Linux sürümünde gönderilmez.
 

@@ -9,6 +9,8 @@ namespace CouchSubs.Linux.Tests;
 public sealed class OnlineKeyTests
 {
     private const string GeminiKey = "AIzaSyA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q";
+    // AI Studio'nun yeni "Auth key" biçimi (sahte; uzunluk ve karakterler gerçeğine benzer).
+    private const string AuthKey = "AQ.Ab1CdEfGhIjKlMnOpQrStUvWxYz0123456789-_aBcDeFgHiJk";
 
     [Fact]
     public void AnahtarinHizmetiOnekindenBelli()
@@ -16,6 +18,8 @@ public sealed class OnlineKeyTests
         Assert.Equal(39, GeminiKey.Length);
         Assert.Equal(OnlineKeys.Gemini, OnlineKeys.Engine(GeminiKey));
         Assert.Equal(OnlineKeys.Gemini, OnlineKeys.Engine("  " + GeminiKey + "​ "));
+        Assert.Equal(OnlineKeys.Gemini, OnlineKeys.Engine(AuthKey));
+        Assert.Equal(OnlineKeys.Gemini, OnlineKeys.Engine(" " + AuthKey + "\n"));
         Assert.Equal(OnlineKeys.Claude, OnlineKeys.Engine("sk-ant-api03-abc"));
         Assert.Equal(OnlineKeys.DeepL, OnlineKeys.Engine("0f1e2d3c-aaaa-bbbb-cccc-123456789abc:fx"));
         Assert.Equal(OnlineKeys.DeepL, OnlineKeys.Engine("aiza-küçük-harfle-deepl-değil"));
@@ -29,6 +33,10 @@ public sealed class OnlineKeyTests
         Assert.False(GeminiTranslator.IsWellFormedKey(GeminiKey[..30]));
         Assert.False(GeminiTranslator.IsWellFormedKey(GeminiKey + "X"));
         Assert.False(GeminiTranslator.IsWellFormedKey(GeminiKey[..38] + "!"));
+        Assert.True(GeminiTranslator.IsWellFormedKey(AuthKey));
+        Assert.True(GeminiTranslator.IsWellFormedKey(" " + AuthKey + "\u200b"));
+        Assert.False(GeminiTranslator.IsWellFormedKey("AQ.kisa"));
+        Assert.False(GeminiTranslator.IsWellFormedKey(AuthKey + "!"));
     }
 
     [Fact]

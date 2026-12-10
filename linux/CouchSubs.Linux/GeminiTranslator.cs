@@ -7,7 +7,7 @@ using CouchSubs.Translation;
 
 namespace CouchSubs.Linux;
 
-/// <summary>Paneldeki tek anahtar alanına yazılan anahtarın hizmeti: AIza… Gemini, sk-ant-… Claude, öteki DeepL.</summary>
+/// <summary>Paneldeki tek anahtar alanına yazılan anahtarın hizmeti: AIza… ya da AQ.… Gemini, sk-ant-… Claude, öteki DeepL.</summary>
 internal static class OnlineKeys
 {
     public const string Gemini = "Gemini", Claude = "Claude", DeepL = "DeepL";
@@ -24,10 +24,15 @@ internal static class OnlineKeys
 /// </summary>
 internal sealed class GeminiTranslator : ITextTranslator, IOnlineTranslator, IDisposable
 {
-    /// <summary>Gemini anahtarları bu önekle başlar (Google API anahtarı).</summary>
+    /// <summary>Eski biçim Google API anahtarı: "AIza" ve 35 karakter (harf, rakam, - ve _).</summary>
     internal const string KeyPrefix = "AIza";
-    /// <summary>Google API anahtarı: "AIza" ve 35 karakter (harf, rakam, - ve _).</summary>
     private const int KeyLength = 39;
+    /// <summary>
+    /// AI Studio'nun yeni "Auth key"leri "AQ." ile başlar; uzunluğu belgelenmemiştir (görülenler 50 karakter civarı).
+    /// Yerel Gemini adresinde x-goog-api-key başlığıyla çalışır (AiTranslator böyle gönderir).
+    /// </summary>
+    internal const string AuthKeyPrefix = "AQ.";
+    private const int AuthKeyMinLength = 30;
     internal const string QuotaMessage = "Gemini kotası doldu, yerel model kullanılıyor";
     /// <summary>Altyazı bundan geç gelirse anlamını yitirir; yerel model devralır (ClaudeTranslator ile aynı).</summary>
     internal static readonly TimeSpan LineTimeout = TimeSpan.FromSeconds(3);
@@ -61,14 +66,23 @@ internal sealed class GeminiTranslator : ITextTranslator, IOnlineTranslator, IDi
         watch.Blocked += (until, daily) => Log.Write("çeviri", $"{QuotaMessage} ({(daily ? "günlük kota" : "dakikalık sınır")}; {Math.Max(1, (int)Math.Ceiling((until - this.now()).TotalSeconds))} sn Gemini denenmeyecek)");
     }
 
-    public static bool IsGeminiKey(string key) => DeepLKey.Clean(key).StartsWith(KeyPrefix, StringComparison.Ordinal);
+    public static bool IsGeminiKey(string key)
+    {
+        var clean = DeepLKey.Clean(key);
+        return clean.StartsWith(KeyPrefix, StringComparison.Ordinal) || clean.StartsWith(AuthKeyPrefix, StringComparison.Ordinal);
+    }
 
-    /// <summary>Biçim denetimi (istek göndermeden): "AIza" + 35 karakter, yalnız harf, rakam, - ve _.</summary>
+    /// <summary>
+    /// Biçim denetimi (istek göndermeden): "AIza" + 35 karakter (harf, rakam, - ve _) ya da "AQ." ile başlayan en az
+    /// 30 karakter (harf, rakam, ., - ve _).
+    /// </summary>
     public static bool IsWellFormedKey(string key)
     {
         var clean = DeepLKey.Clean(key);
-        return clean.Length == KeyLength && clean.StartsWith(KeyPrefix, StringComparison.Ordinal)
-               && clean.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
+        if (clean.StartsWith(KeyPrefix, StringComparison.Ordinal))
+            return clean.Length == KeyLength && clean.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
+        return clean.StartsWith(AuthKeyPrefix, StringComparison.Ordinal) && clean.Length >= AuthKeyMinLength
+               && clean.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_');
     }
 
     /// <summary>
